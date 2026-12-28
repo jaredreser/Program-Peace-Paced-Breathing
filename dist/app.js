@@ -1,4 +1,4 @@
-import { defaults, preferences, presets, labels, fmt, clock, durationLabel, patternMs, totalMs, rate, Session, position, stats, localDay } from './engine.js'
+import { defaults, preferences, presets, labels, fmt, clock, durationLabel, patternMs, totalMs, rate, Session, validTimes, stats, localDay } from './engine.js'
 import { createGuide } from './guide.js'
 import { drawing } from './illustrations.js'
 import { cue, silence, unlock } from './sound.js'
@@ -33,14 +33,12 @@ function save(key, value){
   try {localStorage.setItem('pp.v1.'+key, JSON.stringify(value));return true}
   catch {toast('Browser storage is unavailable. Changes will only last until you reload.')}
 }
-function validTimes(times){
-  return Array.isArray(times)&&times.length===4&&times.every((v,i)=>Number.isFinite(v)&&v>=(i%2?0:1)&&v<=60)
-}
 function getSessions(fallback=[]){
   const data=read('sessions',fallback)
   if(!Array.isArray(data)) return fallback
   return data.filter(r=>r && Number.isSafeInteger(r.end) && Number.isFinite(r.ms) && r.ms>=0 &&
     Number.isSafeInteger(r.breaths) && r.breaths>=0 && r.breaths<=60000 && validTimes(r.times) &&
+    (r.initialTimes===undefined || validTimes(r.initialTimes)) &&
     (r.exercise===null || byId(r.exercise)) && typeof r.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
 }
 let config=read('setup', structuredClone(defaults))
@@ -69,6 +67,10 @@ $('waveMode').onclick=()=>selectGuide('Wave')
 $('barMode').onclick=()=>selectGuide('Bar')
 
 function modal(title, body, action, className=''){
+  // The exact-time editor belongs inside the full-screen element. Other
+  // dialogs must stay visible even when the Breathe page is hidden.
+  const parent = focusActive ? workspace : document.body
+  if(dialog.parentElement!==parent) parent.append(dialog)
   modalAction=action
   dialog.className=className
   dialog.innerHTML=`<div class="heading"><h2 id="dialogTitle">${title}</h2><button class="circle dismiss" data-action="dismiss" aria-label="Close">${icon('close',23)}</button></div>${body}`
@@ -97,7 +99,7 @@ function useSettings(){
   root.dataset.style=prefs.style
   $('waveMode').setAttribute('aria-pressed',prefs.style==='Wave')
   $('barMode').setAttribute('aria-pressed',prefs.style==='Bar')
-  pacer.update(session?.times||config.times,session?.elapsed(performance.now())??null)
+  pacer.update(session?.times||config.times,session?.snapshot(performance.now()).cursor??null)
   const label='Sound '+(prefs.sound?'on':'off')
   el('sound',icon(prefs.sound?'volume':'mute',20)+'<span class="sr">'+label+'</span>')
   $('sound').title=label
@@ -109,37 +111,86 @@ compact.onchange=useSettings
 function soundButton(){
   prefs.sound=!prefs.sound
   useSettings()
-  if(prefs.sound){unlock();cue(0,prefs)}
+  if(prefs.sound){
+    unlock()
+    if(!session?.paused) cue(session?.snapshot(performance.now()).index??0,prefs)
+  }
   save('preferences',prefs)
 }
 $('sound').onclick=soundButton
-const controls = labels.map((label,i)=>{
+const controls=labels.map((label,i)=>{
   const div=document.createElement('div')
   div.className='timing'
-  div.innerHTML=`<label for="time${i}">${label}</label><input type="range" id="time${i}" min="${i%2?0:1}" max="20" step="0.1"><button class="readout" title="Edit ${label.toLowerCase()} time"></button>`
-  const r=div.querySelector('input'), b=div.querySelector('button')
+  const minimum=i%2?0:1
+  const name=label.toLowerCase()
+  div.innerHTML=`<label for="time${i}">${label}</label>
+    <input type="range" id="time${i}" min="${minimum}" max="20" step="0.1">
+    <div class="time-value">
+      <button class="nudge" aria-label="Decrease ${name} by half a second" title="Decrease by 0.5 s">${icon('minus',16)}</button>
+      <button class="readout" aria-haspopup="dialog" title="Edit ${name} time"></button>
+      <button class="nudge" aria-label="Increase ${name} by half a second" title="Increase by 0.5 s">${icon('plus',16)}</button>
+    </div>`
+  const r=div.querySelector('input'), b=div.querySelector('.readout')
+  const [less,more]=div.querySelectorAll('.nudge')
   $('timings').append(div)
   r.oninput=()=>adjust(i,+r.value)
   b.onclick=()=>timeEditor(i)
-  return {r,b}
+  const step=delta=>adjust(i,Math.min(60,Math.max(minimum,Math.round((+r.value+delta)*10)/10)))
+  less.onclick=()=>step(-.5)
+  more.onclick=()=>step(.5)
+  return {div,r,b,less,more}
 })
-function adjust(i,value){
-  config.times[i]=value
-  config.preset=presets.length-1
-  reflect()
-}
-function reflect(){
-  const total = totalMs(config)
-  print('patternName',presets[config.preset][0])
-  controls.forEach(({r,b},i)=>{
-    const value=config.times[i]
-    r.max=Math.max(20,Math.ceil(value/10)*10)
+
+function paintTimings(times){
+  controls.forEach(({r,b,less,more},i)=>{
+    const value=times[i]
+    // Don't shrink the scale under the pointer during a drag from a long interval.
+    if(value>+r.max || !r.matches(':active')) r.max=Math.max(20,Math.ceil(value/10)*10)
     r.value=value
     r.setAttribute('aria-valuetext',value+' seconds')
     paintRange(r)
     b.innerHTML=fmt(value)+'<span>s</span>'
     b.setAttribute('aria-label',labels[i]+', '+value+' seconds. Edit')
+    less.disabled=value<=Number(r.min)
+    more.disabled=value>=60
   })
+}
+function adjust(i,value){
+  if(session){
+    const next=[...session.times]
+    next[i]=value
+    retime(next)
+  } else {
+    config.times[i]=value
+    config.preset=presets.length-1
+    reflect()
+  }
+}
+function paintLivePace(){
+  paintTimings(session.times)
+  print('liveName',session.exercise?.name || (session.originalPace?session.name:'Custom pace'))
+  print('liveRate',rate(session.times)+' breaths/min')
+  $('restorePace').disabled=session.originalPace
+}
+function retime(times){
+  const now=performance.now()
+  if(session.elapsed(now)>=session.total) return finish(true)
+  const state=session.retime(times,now)
+  // A standalone practice remembers its latest pace. Exercises have their own
+  // temporary pattern so an exercise never replaces the user's normal setup.
+  if(!session.exercise){
+    config.times=[...session.times]
+    config.preset=session.originalPace?session.initialPreset:presets.length-1
+    save('setup',config)
+  }
+  if(state.complete) return finish(true)
+  paintLivePace()
+  drawSession(state)
+}
+function reflect(){
+  const total = totalMs(config)
+  print('patternName',presets[config.preset][0])
+  paintTimings(config.times)
   pacer.update(config.times)
   print('timer',clock(total/1000))
   print('phase','Ready')
@@ -170,13 +221,23 @@ $('pattern').onclick=()=>{
 function timeEditor(i){
   const min=i%2?0:1
   modal(labels[i]+' time',hint('Choose '+min+' to 60 seconds. Use the buttons for tenths of a second.')+
-    `<form id="exact"><div class="stepper">${button('minus',icon('minus')+'<span class="sr">Decrease by 0.1 seconds</span>','secondary')}<input aria-label="Seconds" id="seconds" type="number" min="${min}" step="0.1" max="60" value="${config.times[i]}" required autofocus>${button('plus',icon('plus')+'<span class="sr">Increase by 0.1 seconds</span>','secondary')}</div>
+    (session?'<div class="editing-now"><span>Current phase</span><b id="editPhase"></b></div>':'')+
+    `<form id="exact"><div class="stepper">${button('minus',icon('minus')+'<span class="sr">Decrease by 0.1 seconds</span>','secondary')}<input aria-label="Seconds" id="seconds" type="number" min="${min}" step="0.1" max="60" value="${(session?.times||config.times)[i]}" inputmode="decimal" required autofocus>${button('plus',icon('plus')+'<span class="sr">Increase by 0.1 seconds</span>','secondary')}</div>
     ${formButtons('Apply')}</form>`,key=>{
     if(key==='submit') $('exact').requestSubmit()
     else if(key==='plus') $('seconds').stepUp()
     else $('seconds').stepDown()
   })
-  $('exact').onsubmit=e=>{e.preventDefault();adjust(i,+$('seconds').value);dialog.close()}
+  $('exact').onsubmit=e=>{
+    e.preventDefault()
+    const seconds=+$('seconds').value
+    dialog.close()
+    adjust(i,seconds)
+  }
+  if(session) {
+    const state=session.snapshot(performance.now())
+    print('editPhase',session.paused?'Paused':state.label+' · '+state.remaining+'s')
+  }
   $('seconds').select()
 }
 function lengthEditor(cycles){
@@ -221,14 +282,25 @@ $('durations').onclick=e=>{
   $('durations').querySelector('[aria-pressed=true]').focus({preventScroll:true})
 }
 
-// The moving bar and circle read the same session clock, including on other pages.
+// Full screen keeps its pace panel in the same full-screen element as the guide.
+const workspace=$('workspace')
+function revealPace(open){
+  workspace.classList.toggle('pace-open',open)
+  $('paceToggle').setAttribute('aria-expanded',open)
+  $('paceToggle').title=open?'Hide pace controls':'Adjust pace'
+  $('paceToggle').setAttribute('aria-label',$('paceToggle').title)
+  if(!open) workspace.scrollTop=0
+}
+$('paceToggle').onclick=()=>revealPace(!workspace.classList.contains('pace-open'))
 let focusActive=false
 function focusMode(enable){
   focusActive=enable
+  revealPace(false)
+  workspace.classList.toggle('focus-mode',enable)
   scene.classList.toggle('focused',enable)
   if(enable){
-    if(document.fullscreenEnabled && !document.fullscreenElement) scene.requestFullscreen().catch(()=>{})
-  }else if(document.fullscreenElement===scene) document.exitFullscreen().catch(()=>{})
+    if(document.fullscreenEnabled && !document.fullscreenElement) workspace.requestFullscreen().catch(()=>{})
+  }else if(document.fullscreenElement===workspace) document.exitFullscreen().catch(()=>{})
   el('expand',icon(enable?'shrink':'expand',21))
   $('expand').title=enable?'Exit full screen':'Full screen'
   $('expand').setAttribute('aria-label',$('expand').title)
@@ -259,29 +331,35 @@ async function wake(){
 }
 function tick(){
   if(!session || session.paused) return
-  const elapsed=session.elapsed(performance.now())
-  if(elapsed>=session.total) return finish(true)
-  const {index,breaths,remaining,label}=position(session.times,elapsed)
+  const state=session.snapshot(performance.now())
+  if(state.complete) return finish(true)
+  drawSession(state)
+}
+function drawSession({elapsed,cursor,index,breaths,remaining,label,progress}){
   const key=breaths*4+index
-  if(lastCue!==key){
+  if(!session.paused && lastCue!==key){
     lastCue=key
     cue(index,prefs)
-    document.querySelectorAll('.phase-row').forEach(row=>row.classList.toggle('now',Number(row.dataset.index)===index))
   }
-  pacer.update(session.times,elapsed)
-  print('timer',label.includes('hold')?'Hold':label)
-  print('announce',label)
-  print('phase',remaining+'s')
-  print('miniPhase',label+' · '+remaining+'s')
+  const active=controls[index].div
+  if(!active.classList.contains('now')){
+    controls.forEach(({div})=>div.classList.toggle('now',div===active))
+  }
+  pacer.update(session.times,cursor)
   const rest=clock((session.total-elapsed)/1000)
+  const paused=session.paused
+  print('timer',paused?'Paused':label.includes('hold')?'Hold':label)
+  print('announce',paused?'Paused':label)
+  print('phase',paused?rest:remaining+'s')
+  print('miniPhase',paused?'Paused':label+' · '+remaining+'s')
   print('miniTimer',rest)
   print('focusClock',rest+' left')
   print('sessionRemaining',rest)
   print('sessionCount',breaths)
-  const fraction=elapsed/session.total
-  $('timeBar').style.transform='scaleX('+fraction+')'
+  $('timeBar').style.transform='scaleX('+progress+')'
   const exercise=session.exercise
-  if(exercise) print('practiceTip',exercise.steps[Math.floor(fraction*exercise.steps.length)])
+  if(exercise) print('practiceTip',exercise.steps[Math.min(exercise.steps.length-1,Math.floor(progress*exercise.steps.length))])
+  if(dialog.open && $('editPhase')) print('editPhase',paused?'Paused':label+' · '+remaining+'s')
 }
 function animate(){
   if(!session||session.paused) return
@@ -299,23 +377,27 @@ function sessionControls(){
   cancelAnimationFrame(frame)
   if(paused){
     silence()
-    print('timer','Paused')
-    print('announce','Paused')
-    print('phase',clock((session.total-session.accumulated)/1000))
-    print('miniPhase','Paused')
+    drawSession(session.snapshot(performance.now()))
   }else{
     interval=setInterval(()=>{ if(document.hidden) tick() },240)
     animate()
   }
 }
-function flow(config,exercise){
-  const sum=totalMs(config)
-  return `<div class="heading"><h2>${exercise ? exercise.name : presets[config.preset][0]}</h2><i data-icon="wind"></i></div>
-    <div class="live-stats"><div>Time left<strong id="sessionRemaining">${clock(sum/1000)}</strong></div><div>Breaths<strong id="sessionCount">0</strong></div></div>
+function flow(exercise){
+  return `<div class="heading live-title${exercise?' has-exercise':''}">
+      <h2><span id="liveName"></span>${exercise?'':`<span class="title-size" aria-hidden="true">${session.name}</span>`}</h2>
+      <button class="link" id="restorePace" title="Restore the starting pace" aria-label="Restore pace">${icon('reset',16)}<span>Restore pace</span></button>
+    </div>
+    <div class="live-stats">
+      <div>Time left<strong id="sessionRemaining"></strong></div>
+      <div>Breaths<strong><span id="sessionCount"></span>${session.cycles ? `<small> / ${session.cycles}</small>`:''}</strong></div>
+    </div>
     <div class="track"><div id="timeBar"></div></div>
-    ${exercise?`<div class="tip"><div class="badge">${icon(exercise.icon)} Practice cue</div><p id="practiceTip"></p></div>`:''}
-    <div class="phase-list">${config.times.map((t,i)=>t ? `<div class="row phase-row" data-index="${i}"><span>${labels[i]}</span><b>${t} s</b></div>` : '').join('')}</div>
-    <p class="muted">${exercise?'Breathe at your own pace whenever you need a break.':'Follow the guide at a comfortable pace. If you feel lightheaded or uncomfortable, stop and breathe normally.'}</p>`
+    <div class="heading pace-heading"><span id="paceHeading">Adjust pace</span><span id="liveRate"></span></div>
+    <div id="paceFoot">
+      ${exercise?`<div class="tip"><div class="badge">${icon(exercise.icon)} Practice cue</div><p id="practiceTip"></p></div>`:
+        `<p class="muted">Tap − or + for 0.5 s, or tap a time for finer changes. Set a hold to 0 to skip it. Stop if you feel dizzy.</p>`}
+    </div>`
 }
 function start(exercise=null, useConfig=config){
   if(session) return
@@ -327,8 +409,10 @@ function start(exercise=null, useConfig=config){
   show('activeInfo')
   show('stop')
   scene.classList.add('live')
-  el('activeInfo',flow(setup,exercise))
-  hydrateIcons($('activeInfo'))
+  el('activeInfo',flow(exercise))
+  $('paceFoot').before($('timings'))
+  $('restorePace').onclick=()=>retime(session.initialTimes)
+  paintLivePace()
   sessionControls()
   if(screen!=='breathe') location.hash='breathe'
   if(!focusActive && scene.getBoundingClientRect().top<0) window.scrollTo(0,0)
@@ -349,8 +433,8 @@ $('stop').onclick=()=>{
   if(focusActive) focusMode(false)
   if(!session.paused) play()
   if(!session) return
-  const t=session.accumulated
-  modal('End this session?',hint('You’ve practiced for '+clock(Math.floor(t/1000))+' and finished '+repeatCount(Math.floor(t/patternMs(session.times)))+'.')+
+  const {elapsed:t,breaths}=session.snapshot(performance.now())
+  modal('End this session?',hint('You’ve practiced for '+clock(Math.floor(t/1000))+' and finished '+repeatCount(breaths)+'.')+
     `<div class="actions">${button('resume','Resume','secondary')}${t>=1000?button('save','End & save'):button('discard','End session')}</div>${t>=1000?button('discard','Discard session','text-button'):''}`,key=>{
     dialog.close()
     if(key==='resume') play()
@@ -359,7 +443,7 @@ $('stop').onclick=()=>{
 }
 function finish(complete, discard=false){
   const record=session.record(performance.now(),new Date())
-  const name=session.exercise?.name||session.name
+  const name=session.exercise?.name||(record.initialTimes?'Custom pace':record.name)
   clearInterval(interval)
   cancelAnimationFrame(frame)
   session=null
@@ -371,6 +455,8 @@ function finish(complete, discard=false){
   show('activeInfo',false)
   show('mini',false)
   show('stop',false)
+  $('setup').querySelector('.length').before($('timings'))
+  controls.forEach(({div})=>div.classList.remove('now'))
   el('activeInfo','')
   el('start',icon('play',22)+'Start session')
   reflect()
@@ -515,7 +601,7 @@ function progressPage(){
       <div class="heading"><h2>Session history</h2>${records.length ? button('export',icon('download',18)+'Export CSV','link'):''}</div>
       ${records.length? records.slice(0,historyCount).map((r,i)=>`
         <div class="history-row">
-          <div><b>${recordName(r)}</b><small>${dateText(r.end)}${r.complete?'':' · Ended early'}</small></div>
+          <div><b>${recordName(r)}</b><small>${dateText(r.end)}${r.initialTimes?' · Pace adjusted':''}${r.complete?'':' · Ended early'}</small></div>
           <span>${durationLabel(r.ms/1000)}</span><span>${format(r.breaths)} ${r.breaths===1?'breath':'breaths'}</span>
           <button data-remove="${i}" class="circle" aria-label="Delete session from ${dateText(r.end)}">${icon('trash',18)}</button>
         </div>`).join('') : `<div class="center empty">${drawing('lungs')}<h3>Your first session starts here</h3>${hint('Save a practice to see your time and breath count here.')}<a href="#breathe" class="primary">${session?'Return to session':'Set up a session'}</a></div>`}
@@ -544,8 +630,8 @@ function progressPage(){
   }
 }
 function exportLog(){
-  const rows=[['Session end (UTC)','Practice','Inhale (s)','Inhale hold (s)','Exhale (s)','Exhale hold (s)','Active time (s)','Full breaths','Completed'],
-    ...records.map(r=>[new Date(r.end).toISOString(), recordName(r),...r.times,r.ms/1000,r.breaths,r.complete?'Yes':'No'])]
+  const rows=[['Session end (UTC)','Practice','Final inhale (s)','Final inhale hold (s)','Final exhale (s)','Final exhale hold (s)','Active time (s)','Full breaths','Completed','Starting pattern (s)','Pace adjusted'],
+    ...records.map(r=>[new Date(r.end).toISOString(), recordName(r),...r.times,r.ms/1000,r.breaths,r.complete?'Yes':'No',patternLabel(r.initialTimes||r.times),r.initialTimes?'Yes':'No'])]
   const file=new Blob([rows.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(file)
@@ -564,6 +650,10 @@ function guidePage(){
     <h3>Follow the guide</h3>
     <p>Pick a duration or a number of cycles, then start your session. Follow the bright dot at the center of the wave. Breathe in as it rises and out as it falls. A flat section marks a hold. Choose Bar at any point to follow a vertical guide instead. You can adjust sound cues and motion in Settings.</p>
     <p>Stay comfortable. Skip holds or take an ordinary breath whenever you need to. Stop if you feel dizzy or short of breath.</p>
+    <h3>Change your pace as you breathe</h3>
+    <p>Use the four sliders during a session or tap − or + to change a time by half a second. Select the number to enter an exact time. In full screen, select the sliders icon to open these controls.</p>
+    <p>Changes take effect right away. If you’re halfway through an inhale, you’ll stay halfway through it at the new pace. Set a hold to zero to skip it. The session keeps your chosen duration or cycle count. Restore pace returns to the original timing without restarting.</p>
+    <p>Your latest pace carries over to the next regular session. Changes made during an exercise apply to that exercise only.</p>
     <h3>Practice with an exercise</h3>
     <p>Open Exercises to choose a timed practice. Review the steps before you start. During a session, the smaller guide follows you to other pages here. Keep this tab open and your device awake for consistent sound cues.</p>
     <h3>See your progress</h3>

@@ -8,6 +8,14 @@ Serve the `dist` folder using any static HTTP server. For example, run `python3 
 
 Run the engine tests with Node 22.8 or later using `node --test --test-isolation=none tests/*.test.mjs`.
 
+## Adjust your pace during a session
+
+Change **Inhale**, **Inhale hold**, **Exhale** and **Exhale hold** independently while breathing or paused. In full screen, use the sliders icon to show the controls. Drag a slider, use − or + for half-second changes, or select a time to enter tenths of a second. Inhales and exhales range from 1 to 60 seconds. Both holds range from 0 to 60 seconds.
+
+An edit keeps your position in the current phase. If you change a four-second inhale to six seconds halfway through, you have three seconds left. Set a hold to zero to skip it immediately. **Restore pace** brings back the starting pattern without starting over.
+
+Timed sessions keep their original end time, excluding pauses. Sessions set by cycle count keep that count and update the remaining time. The clock and completed breaths reflect the practice already done. Changes to a regular session carry over to the next session in this browser. Changes during an exercise apply only to that exercise. The CSV export includes the starting and final patterns for each session.
+
 ## Where to edit
 
 - `dist/engine.js` contains the presets, elapsed time calculations, cycle counts, levels and local-day statistics.

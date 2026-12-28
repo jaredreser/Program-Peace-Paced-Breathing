@@ -134,14 +134,12 @@ input[role=switch]:checked::after{transform:translateX(19px)}
 .live-stats strong{font-size:1.9rem;display:block;letter-spacing:-1px;color:var(--ink);font-variant-numeric:tabular-nums}
 .track{height:8px;overflow:hidden;border-radius:10px;background:var(--rail)}
 .track div,.bar div{height:100%;border-radius:inherit;background:linear-gradient(105deg,#58c0ff,#1575ee)}
-.phase-list{margin-block:auto;padding-block:15px}
-.phase-row{padding:14px 16px;border-radius:12px;font-weight:530}
-.now,.tip,.level{background:var(--wash);color:var(--primary)}
+.tip,.level{background:var(--wash);color:var(--primary)}
 .tip,.level{border-radius:15px;padding:18px 20px;margin-top:22px}
 .tip p{font-size:1.04rem;line-height:1.6;margin-top:9px;color:var(--ink)}
 .active-info .heading{color:var(--primary)}
 .active-info .heading h2{color:var(--ink)}
-.active-info>.muted{padding-top:16px;border-top:1px solid var(--line);font-size:.92rem}
+.active-info .muted{padding-top:14px;font-size:.91rem}
 .paused *{animation-play-state:paused!important}
 .mini{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#0a3970;color:white;padding:10px 14px 10px 19px;box-shadow:0 6px 24px #08245933;border-radius:20px;gap:18px;max-width:96%;white-space:nowrap}
 .mini a{gap:16px;font-variant-numeric:tabular-nums}
@@ -339,4 +337,106 @@ li::marker{color:var(--primary);font-weight:650}
 @media (pointer:coarse){
   .timing input{height:40px}
   .timing input::-webkit-slider-thumb{width:21px;height:21px}
+}
+
+/* Reuse the setup controls while breathing. Keep each row fixed as phases change. */
+.time-value { display:flex;align-items:center }
+.time-value .readout { width:100% }
+.nudge { display:none }
+.live-title h2 { min-width:0;overflow-wrap:anywhere }
+/* A long preset may wrap to two lines. Keep the sliders under the pointer
+   when that title changes to "Custom pace" during a drag. */
+.live-title:not(.has-exercise) h2 { display:grid }
+.live-title h2 span { grid-area:1/1 }
+.title-size { visibility:hidden }
+#restorePace { white-space:nowrap;flex:none;font-size:.875rem }
+#restorePace:disabled { color:var(--soft);opacity:.75;text-decoration:none }
+.has-exercise #restorePace { width:34px;height:34px;border-radius:50%;background:var(--wash) }
+.has-exercise #restorePace span { display:none }
+.active-info .live-stats { margin:16px 0 10px;line-height:1.35 }
+.live-stats small { font-size:.95rem;font-weight:500;letter-spacing:0;color:var(--soft) }
+.pace-heading { margin-top:22px;font-size:.975rem;font-weight:670 }
+#paceHeading { color:var(--ink) }
+#liveRate { font-size:.89rem;font-weight:570;font-variant-numeric:tabular-nums }
+.active-info .timings { padding:13px 0;gap:11px }
+.active-info .timing {
+  position:relative;
+  isolation:isolate;
+  grid-template-columns:88px minmax(0,1fr) 111px;
+  gap:12px;
+}
+.timing.now::before {
+  content:"";
+  position:absolute;
+  inset:-4px -10px;
+  border-radius:10px;
+  z-index:-1;
+  background:var(--sky);
+  pointer-events:none;
+}
+.timing.now label { color:var(--primary);font-weight:650 }
+.active-info .time-value {
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:9px;
+  justify-content:space-between;
+}
+.active-info .nudge {
+  display:inline-flex;
+  color:var(--primary);
+  border-radius:8px;
+  width:32px;
+  height:36px;
+  flex:none;
+  touch-action:manipulation;
+}
+.active-info .readout {
+  font-size:.9rem;
+  padding:0;
+  gap:1px;
+  font-weight:620;
+  border:0;
+  height:36px;
+  letter-spacing:-.3px;
+}
+.active-info .readout span { font-size:.8rem }
+.active-info .nudge:not(:disabled):hover,.active-info .readout:hover { background:var(--wash) }
+.active-info .nudge:disabled { color:var(--soft);opacity:.42 }
+.active-info .tip { padding:14px 15px;margin-top:14px }
+.active-info .tip p { font-size:.965rem;line-height:1.45;margin-top:7px }
+.editing-now {
+  display:flex;
+  justify-content:space-between;
+  color:var(--primary);
+  padding:12px 15px;
+  font-size:.94rem;
+  font-variant-numeric:tabular-nums;
+  background:var(--wash);
+  border-radius:10px;
+  margin-top:15px;
+}
+@media(max-width:1000px) {
+  .active-info .timing { gap:8px;grid-template-columns:86px minmax(0,1fr) 106px }
+  .active-info .nudge { width:29px }
+}
+@media(max-width:800px) {
+  .active-info { padding-block:17px }
+  .active-info .live-stats { margin:9px 0 7px;font-size:.9rem }
+  .active-info .live-stats strong { font-size:1.45rem }
+  .active-info .timings { gap:8px;padding-block:11px }
+  .pace-heading { margin-top:13px }
+  .active-info .tip { margin-top:10px }
+  .active-info .muted { padding-top:11px }
+}
+@media(max-width:380px) {
+  .active-info .timing { gap:6px;grid-template-columns:78px minmax(0,1fr) 100px }
+  .active-info .timing label { font-size:.855rem }
+  .active-info .nudge { width:27px }
+  .active-info .readout { font-size:.86rem }
+  #liveRate { font-size:.82rem }
+  #restorePace {font-size:.82rem;gap:4px}
+  .live-title h2 {font-size:1.22rem}
+}
+@media(pointer:coarse) {
+  .active-info .nudge,.active-info .readout { height:40px }
 }

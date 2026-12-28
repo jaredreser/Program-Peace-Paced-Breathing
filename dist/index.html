@@ -31,7 +31,7 @@
 </header>
 <main class="wrap">
   <section id="breathe" aria-label="Breathe">
-    <div class="workspace">
+    <div class="workspace" id="workspace">
       <section class="scene" id="scene" aria-label="Breathing guide">
         <div class="scene-tools">
           <div class="view-switch" role="group" aria-label="Breathing guide style">
@@ -39,6 +39,7 @@
             <button type="button" id="barMode" aria-pressed="false" title="Vertical bar"><span data-icon="column" data-size="18"></span>Bar</button>
           </div>
           <div class="scene-actions">
+            <button id="paceToggle" aria-label="Adjust pace" title="Adjust pace" class="circle glass" aria-expanded="false" aria-controls="activeInfo" data-icon="settings" data-size="20"></button>
             <button id="sound" class="circle glass" aria-label="Toggle sound"></button>
             <button id="expand" class="circle glass" aria-label="Enter full screen" title="Full screen" data-icon="expand" data-size="20"></button>
           </div>
@@ -91,7 +92,7 @@
             <span data-icon="wind" data-size="23"></span><span id="patternName">Easy Pace</span><span data-icon="down" data-size="19"></span>
           </button>
         </div>
-        <div class="timings" id="timings"></div>
+        <div class="timings" id="timings" role="group" aria-label="Breathing phase lengths"></div>
         <div class="length">
           <div class="heading"><label id="durationLabel">Duration</label><button class="link" id="durationMode">Set cycles</button></div>
           <div class="choices" id="durations" role="group" aria-labelledby="durationLabel"></div>

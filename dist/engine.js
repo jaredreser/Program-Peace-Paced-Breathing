@@ -44,15 +44,26 @@ export function position(times, milliseconds) {
   throw Error('Invalid breathing pattern')
 }
 
+export function validTimes(times){
+  return Array.isArray(times)&&times.length===4&&times.every((v,i)=>Number.isFinite(v)&&v>=(i%2?0:1)&&v<=60&&Number.isInteger(v*10))
+}
+
+// The session clock measures real practice time. The guide clock measures
+// position in the current pattern. An edit only resets the latter's origin.
 export class Session {
   constructor(config, now, exercise = null) {
+    this.initialPreset = config.preset
+    this.initialTimes = [...config.times]
     this.times = [...config.times]
     this.name = presets[config.preset][0]
+    this.cycles = config.cycles
     this.total = totalMs(config)
     this.started = now
     this.accumulated = 0
     this.exercise = exercise
     this.paused = false
+    this.adjusted = false
+    this.anchor = {elapsed:0, cursor:0, breaths:0, progress:0}
   }
   elapsed(now) {
     return Math.min(this.total, Math.max(0, this.accumulated + (this.paused ? 0 : now - this.started)))
@@ -66,12 +77,53 @@ export class Session {
     this.started = now
     this.paused = false
   }
-  record(now, endDate) {
-    const elapsed = Math.floor(this.elapsed(now))
+  snapshot(now) {
+    const elapsed = this.elapsed(now)
+    const complete = elapsed >= this.total
+    const base = this.anchor
+    const since = Math.max(0,elapsed - base.elapsed)
+    const cycle = patternMs(this.times)
+    // Remove sub-nanosecond noise from fractional phase changes at boundaries.
+    const guideMs = complete && this.cycles
+      ? (this.cycles - base.breaths)*cycle
+      : Math.round((base.cursor + since)*1e6)/1e6
+    const phase = position(this.times,guideMs)
+    const progress = complete ? 1 :
+      base.progress + (1-base.progress)*since/(this.total-base.elapsed)
     return {
-      end:endDate.getTime(), date:localDay(endDate), name:this.name,
-      ms:elapsed, breaths:Math.floor(elapsed/patternMs(this.times)), times:this.times,
-      complete:elapsed === this.total, exercise:this.exercise?.id || null
+      ...phase, elapsed, complete, progress, cursor:guideMs%cycle,
+      breaths:base.breaths + phase.breaths
+    }
+  }
+  retime(times, now) {
+    if(!validTimes(times)) throw new RangeError('Invalid phase times')
+    const state = this.snapshot(now)
+    if(state.complete || this.times.every((n,i)=>n===times[i])) return state
+
+    // Keep the fraction of this phase already followed. A zero-length hold
+    // naturally lands at the start of the next phase, even across a cycle.
+    const preceding = patternMs(times.slice(0,state.index))
+    const length = Math.round(times[state.index]*1000)
+    const cursor = preceding + length*state.fraction
+    this.anchor = {elapsed:state.elapsed, cursor, breaths:state.breaths, progress:state.progress}
+    this.times = [...times]
+    this.adjusted = true
+    if(this.cycles) {
+      const remaining = (this.cycles-state.breaths)*patternMs(times) - cursor
+      this.total = state.elapsed + remaining
+    }
+    return this.snapshot(now)
+  }
+  get originalPace() {
+    return this.times.every((t,i)=>t===this.initialTimes[i])
+  }
+  record(now, endDate) {
+    const {elapsed,complete,breaths} = this.snapshot(now)
+    return {
+      end:endDate.getTime(), date:localDay(endDate), name:this.adjusted?'Custom':this.name,
+      ms:Math.floor(elapsed), breaths, times:[...this.times],
+      ...(this.adjusted ? {initialTimes:[...this.initialTimes]} : {}),
+      complete, exercise:this.exercise?.id || null
     }
   }
 }
