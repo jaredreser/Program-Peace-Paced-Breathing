@@ -12,6 +12,7 @@
   <link rel="preload" href="assets/technique.webp" as="image">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="pacer.css">
+  <link rel="stylesheet" href="sample.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -20,6 +21,7 @@
     <a class="brand" href="#breathe"><span class="seal" aria-hidden="true"></span>Program Peace</a>
     <nav aria-label="Main">
       <a href="#breathe"><span data-icon="curve" data-size="24"></span>Breathe</a>
+      <a href="#sample"><span data-icon="mic" data-size="21"></span>Sample</a>
       <a href="#exercises"><span data-icon="book" data-size="21"></span>Exercises</a>
       <a href="#progress"><span data-icon="chart" data-size="21"></span>Progress</a>
     </nav>
@@ -87,7 +89,10 @@
       <section class="panel setup" id="setup" aria-label="Session setup">
         <div class="heading"><h1>Session Setup</h1><button class="link" id="reset"><span data-icon="reset" data-size="17"></span>Reset</button></div>
         <div class="choose">
-          <label id="patternLabel">Breathing pattern</label>
+          <div class="heading pattern-heading">
+            <label id="patternLabel">Breathing pattern</label>
+            <a class="link" href="#sample"><span data-icon="mic" data-size="16"></span>Sample mine</a>
+          </div>
           <button class="selector" id="pattern" aria-haspopup="dialog" aria-labelledby="patternLabel patternName">
             <span data-icon="wind" data-size="23"></span><span id="patternName">Easy Pace</span><span data-icon="down" data-size="19"></span>
           </button>
@@ -106,6 +111,7 @@
       <div class="cards" id="todayCards"></div>
     </section>
   </section>
+  <section id="sample" hidden aria-label="Breath sample"></section>
   <section id="exercises" hidden aria-label="Exercises"></section>
   <section id="progress" hidden aria-label="Progress"></section>
   <section id="guide" hidden aria-label="How to use Program Peace"></section>

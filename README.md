@@ -6,7 +6,21 @@ A responsive, browser-based breathing guide. The app uses static HTML, CSS and n
 
 Serve the `dist` folder using any static HTTP server. For example, run `python3 -m http.server 3000 --directory dist` from the project directory, then visit http://localhost:3000. Use HTTPS for deployment. Opening the HTML file directly can block JavaScript modules.
 
-Run the engine tests with Node 22.8 or later using `node --test --test-isolation=none tests/*.test.mjs`.
+Run the automated tests with Node 22.8 or later using `node --test --test-isolation=none tests/*.test.mjs`.
+
+## Sample your breathing
+
+Use **Sample** or **Sample mine** on the Breathe screen. For microphone access, open the site directly over HTTPS or on localhost. On a phone or computer, choose 10, 30 or 60 seconds. The default is a minute. In a quiet room select **Enable microphone**, allow access and place the microphone near one side of your nose or mouth. Look for both phases on the level meter. Avoid blowing into it.
+
+Select **Start on inhale** when a natural inhale begins. For a timing check, optionally mark the start of the first exhale. Continue breathing comfortably with the page visible. The app analyzes the sample automatically. A longer sample can also be finished early after 10 seconds. **Tap instead** measures the intervals between taps at successive changes of direction, without opening the microphone.
+
+The report shows estimated phase averages and ranges, a timeline, the ratio of inhale to exhale time and individual breath timings. Average cycle length uses intervals between successive inhale onsets, including quiet gaps. The rate is 60 divided by this mean in seconds. Cycle variation is the population standard deviation when three or more such intervals are available. A single pair is labeled as a brief observation. **Use this pace** copies rounded inhale and exhale means into Session Setup only when at least two pairs fit the guide's timing limits. It sets the two holds to zero, preserves the user's duration or cycle goal, and waits for the user to start.
+
+### Privacy and limitations
+
+The microphone is opt-in. Short frames are processed locally in memory. The app has no audio recorder, audio upload, or saved sample history. Playback is silent. Capture ends on completion, cancellation, leaving Sample, hiding the page, interruption or a microphone check timeout. Leaving Sample clears the report. Only settings explicitly applied to the guide are stored. Sampling does not earn practice credit.
+
+These experimental estimates describe audible breathing sounds. A single microphone cannot establish airflow direction or distinguish silence from a breath hold. Labels alternate from the first marked inhale. Soft breathing can shorten estimates and missed sounds or speech can reverse the phase labels. Clipping, flat signals, unclear timing or a first exhale mark inconsistent with the audio can prompt a retry. Use taps when the microphone misses a phase. This feature is for breathing practice only. It cannot evaluate respiratory health.
 
 ## Adjust your pace during a session
 
@@ -23,6 +37,9 @@ Timed sessions keep their original end time, excluding pauses. Sessions set by c
 - `dist/exercises.js` contains eight short practices adapted from the Program Peace examples. Each has a stable identifier, suggested practice count, duration and three prompts. Keep identifiers stable to preserve the existing completion totals.
 - `dist/app.js` manages the interface, local persistence, session controls, exercise prompts and CSV export.
 - `dist/sound.js` provides short Web Audio cues and optional device speech. Vibration and screen wake lock depend on device support.
+- `dist/sampler.js`, `dist/sample-report.js` and `dist/sample.css` handle sample controls, the manual alternative and results.
+- `dist/microphone.js`, `dist/breath-worklet.js` and `dist/breath-signal.js` handle audio input, lifecycle and short-time frequency analysis. Both the worklet and the legacy callback compute the same band levels at 25 frames per second.
+- `dist/breath-analysis.js` estimates activity relative to each band’s noise floor, separates sustained sounds, checks sample quality and calculates timings.
 - `dist/index.html`, `dist/styles.css`, `dist/pacer.css`, `dist/icons.js`, `dist/illustrations.js` and `dist/assets` contain the presentation and artwork.
 
 ## Session behavior
@@ -36,3 +53,5 @@ Settings and history are stored in this browser's local storage. Session data is
 ## Credits
 
 The exercises and pacing approach draw on [Program Peace by Jared Edward Reser, Ph.D.](https://programpeace.com/). The original [breathing technique graphic](https://programpeace.com/wp-content/uploads/2022/09/Program-Peace-Ad-Technique.png), circular logo and [book artwork](https://programpeace.com/wp-content/uploads/2022/09/Program-Peace-Ad-book2.png) belong to Program Peace. The typefaces DM Sans and Source Serif 4 are distributed under the SIL Open Font License. See the license files in `dist/assets/`.
+
+Development checks included a subset of [Piotr Sulewski's labeled breathing audio](https://github.com/piotrsulewski/breathing-classification-v2/tree/8a0412a40a30ac9fccd8fbe45af8f8daf2eb943e/breathing_model/data/eval_unseen_people). None of these recordings or their labels are included in this project. The automated tests use synthetic signals and simulated browser audio interfaces.

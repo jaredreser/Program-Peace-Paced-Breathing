@@ -1,4 +1,7 @@
 const icons = {
+ mic:'<rect x="8" y="2" width="8" height="14" rx="4"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/>',
+ lock:'<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>',
+ touch:'<path d="M8 13V5a1.6 1.6 0 0 1 3.2 0v6-1.5a1.6 1.6 0 1 1 3.2 0v1a1.6 1.6 0 1 1 3.2 0v1a1.6 1.6 0 0 1 3.2 0v4.7c0 3.7-2.4 5.8-5.6 5.8h-2.4c-1.7 0-3.1-.7-4.4-2.1l-5.2-6a1.8 1.8 0 0 1 2.5-2.5L8 13ZM4 7a5.6 5.6 0 0 1 1-4.5M14 2a5 5 0 0 1 1.5 3.3"/>',
  curve:'<path d="M1 12c2.7 0 2.7-7 5.5-7S9.2 12 12 12s2.7 7 5.5 7 2.8-7 5.5-7" stroke-width="2.1"/>',
  column:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><rect x="9.8" y="10" width="4.4" height="9" rx=".8" fill="currentColor" stroke="none"/>',
  wind:'<path d="M2 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/>',

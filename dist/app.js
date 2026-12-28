@@ -4,6 +4,7 @@ import { drawing } from './illustrations.js'
 import { cue, silence, unlock } from './sound.js'
 import { exercises } from './exercises.js'
 import { icon, hydrateIcons } from './icons.js'
+import { createSampler } from './sampler.js'
 
 const $ = id=>document.getElementById(id)
 const el = (id, html)=>$(id).innerHTML = html
@@ -508,17 +509,28 @@ function levelMeter(){
 }
 let toHistory=false
 $('viewProgress').onclick=()=>{toHistory=true}
-const pages=['breathe','progress','exercises','guide']
+const sampler=createSampler($('sample'),times=>{
+  if(session || !validTimes(times)) return
+  config.times=times
+  config.preset=presets.length-1
+  reflect()
+  location.hash='breathe'
+  toast('Sample applied. Review your timings before starting.')
+})
+const pages=['breathe','sample','progress','exercises','guide']
 function refresh(){
   metrics=stats(records)
   print('streakText',metrics.streak+' day streak')
   el('todayCards',cards(metrics.today))
   if(screen==='exercises') exercisePage()
+  if(screen==='sample') sampler.enter(!!session)
   if(screen==='progress') progressPage()
   if(screen==='guide') guidePage()
 }
 function navigate(){
   screen=pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'breathe'
+  if(screen!=='sample') sampler.leave()
+  else if(!session) silence()
   if(dialog.open) dialog.close()
   pages.forEach(page=>show(page,page===screen))
   if(focusActive) focusMode(false)
@@ -654,6 +666,10 @@ function guidePage(){
     <p>Use the four sliders during a session or tap − or + to change a time by half a second. Select the number to enter an exact time. In full screen, select the sliders icon to open these controls.</p>
     <p>Changes take effect right away. If you’re halfway through an inhale, you’ll stay halfway through it at the new pace. Set a hold to zero to skip it. The session keeps your chosen duration or cycle count. Restore pace returns to the original timing without restarting.</p>
     <p>Your latest pace carries over to the next regular session. Changes made during an exercise apply to that exercise only.</p>
+    <h3>Sample your natural rhythm</h3>
+    <p>Open <a class="sample-inline" href="#sample">Sample</a> in a quiet room. Choose 10, 30 or 60 seconds. Select Enable microphone and allow access. Place the microphone a few centimeters to one side of your nose or mouth, out of the direct airflow. Breathe comfortably without forcing a sound.</p>
+    <p>Tap as you start to inhale. You can also mark the start of your first exhale to check the timing. The app looks for alternating sounds, so a missed breath or another sound can reverse the labels. Longer quiet gaps are left out of phase estimates. Use Tap instead if both phases are hard to hear.</p>
+    <p>The microphone turns off when you finish, cancel or leave the sample. Audio stays on your device and is never saved. Only timings you choose to apply go into Session Setup. Samples are for practice and can’t diagnose a breathing problem.</p>
     <h3>Practice with an exercise</h3>
     <p>Open Exercises to choose a timed practice. Review the steps before you start. During a session, the smaller guide follows you to other pages here. Keep this tab open and your device awake for consistent sound cues.</p>
     <h3>See your progress</h3>
@@ -666,6 +682,7 @@ function guidePage(){
 }
 
 function settings(){
+  sampler.interrupt()
   const toggle=(label,field)=>`<label class="row">${label}<input type="checkbox" role="switch" data-pref="${field}" ${prefs[field]?'checked':''}></label>`
   const select=(label,field,options)=>`<label class="row">${label}<span class="select"><select data-pref="${field}">${options.map(o=>`<option ${o===prefs[field]?'selected':''}>${o}</option>`).join('')}</select>${icon('down',17)}</span></label>`
   modal('Settings',`<div class="settings">
