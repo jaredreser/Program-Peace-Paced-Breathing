@@ -28,9 +28,25 @@ The report shows estimated phase averages and ranges, a timeline, the ratio of i
 
 The microphone is opt-in. Short frames are processed locally in memory. The app has no audio recorder or audio upload. Playback is silent. Capture ends on completion, cancellation, leaving Sample, hiding the page, interruption or a microphone check timeout. Leaving Sample clears the waveform and report. Sampling does not earn practice credit.
 
-**Save to Progress** stores only the date and time, method, number of breaths and two phase averages on this browser. Corrections and restored estimates replace a saved summary only after **Update saved sample**. Each sample can be deleted separately. Sample and session histories have separate CSV exports.
+**Save to Progress** stores the date, method, sample type, duration, breath count, phase averages and available cycle statistics in this browser. Comparisons also retain the first sample’s timestamp and practice duration. Corrections replace a saved summary only after **Update saved sample** or **Update comparison**. Sample and session histories have separate CSV exports. No trace, audio, individual transition, profile or live microphone data goes into the sample log.
 
 These experimental estimates describe audible breathing sounds. A single microphone cannot establish airflow direction or distinguish silence from a breath hold. The start tap anchors the first inhale. Sound shapes vary by person and device. Soft breathing can shorten estimates. A missed sound, repeated background noise or speech can lead to incorrect timings or reversed labels. Silence, clipping and incomplete breaths may leave too little evidence for a measurement. Use taps when the microphone misses a phase. This feature is for breathing practice only. It cannot evaluate respiratory health.
+
+## Before and after assessments
+
+1. Open **Sample → Before & after**, or choose **Start assessment** on Breathe. Take a natural sample with the microphone or taps. You can also use an ordinary natural sample as the first reading.
+2. Check the waveform and correct the timing if needed. Choose a practice of one, three or five minutes. The current guide and a gentle pattern are available. A qualifying sample can supply its own pace. Children and teens with an under-18 profile use an untimed practice with an adult.
+3. When the guide stops, follow your natural rhythm again. Choose **Sample again**. For a fairer comparison, use the same position, duration and method. You can retake either sample at its review step.
+4. Review the overlay, measurements and differences. The curves illustrate average phase durations. The heights are schematic. Mixed methods, short samples or different sample lengths make the comparison less reliable. No health score is assigned.
+5. **Save comparison** writes both summaries as one change to browser storage. Retaking the second sample or revising a boundary updates the same pair on explicit save. Deleting the comparison removes both samples and keeps the practice session. You can open saved comparisons from Progress.
+
+Session logging works as usual. Assessment pace edits are temporary. Measurements stay in memory until you choose to save. Navigate back to Sample within the same tab to review a pending comparison. The waveform clears on navigation. Closing or reloading the page loses unfinished work.
+
+## Natural breathing trends
+
+**Progress** groups natural samples and before readings by local calendar day. After samples, readings marked Other and guided practice stay separate. Exclude or include an ordinary sample at any time without deleting it. A 7, 30, 90 or 365 day filter and an all-time option work with either input method. Microphone results include manual corrections on the waveform. Choose a point or the previous and next buttons to inspect a day. A table gives the same daily values in text.
+
+Phase averages weight breaths equally. The ratio divides total exhale time by total inhale time. Rate divides the number of timed intervals multiplied by 60 by their total length, so it includes quiet gaps. Variation describes consistency of cycle timing within each sample. The day value averages the available within-sample standard deviations weighted by timed intervals. A microphone cannot measure physiological smoothness or lung volume. Earlier ordinary samples remain available for phase and ratio charts. Their missing interval statistics are never guessed.
 
 ## Inhale and exhale tracking
 
@@ -58,12 +74,21 @@ An edit keeps your position in the current phase. If you change a four-second in
 
 Timed sessions keep their original end time, excluding pauses. Sessions set by cycle count keep that count and update the remaining time. The clock and completed breaths reflect the practice already done. Changes to a regular session carry over to the next session in this browser. Changes during an exercise apply only to that exercise. The CSV export includes the starting and final patterns for each session.
 
+## Pace coach, challenge and live microphone
+
+- The **pace coach** uses optional feedback on saved regular or assessment sessions with complete breaths. A choice can be toggled off in the completion dialog. When appropriate it suggests a nearby previously comfortable rhythm or a change of up to half a second per phase. It never starts a session or edits a running pace. Use the suggestion or dismiss it on Breathe.
+- The **30-day challenge** on Exercises counts one practice per local date from enrollment. A completed session with at least one full cycle or an explicit untimed check-in qualifies. Taking a day off keeps progress. Badges unlock on practice days 1, 7, 14, 21 and 30. Manual check-ins have no effect on guided breath counts or streaks. Leaving the challenge preserves sessions and samples.
+- During practice, **Enable live mic** opens an optional silent monitor. Select **Start on inhale** to align the first breath. The screen displays 30 seconds of guide timing, microphone level and estimated phases. The analyzer uses up to a minute of short-term sound features in memory. It needs at least ten seconds and two usable pairs. The guide never supplies the measured timing. Quiet or ambiguous input may leave gaps. Restart on inhale to realign. Motion reduction hides the moving traces.
+- Live mode mutes sound and vibration cues. Turn off the microphone on the panel or tap the mic icon on the guide. It also closes on pause, session end, loss of visibility, navigation away, entering full screen, Settings, access timeout and audio interruption. Resume never reopens the microphone. Live input is discarded and never contributes to the natural trend.
+
 ## Where to edit
 
 - `dist/engine.js` contains the presets, elapsed time calculations, cycle counts, levels and local-day statistics.
 - `dist/guide.js` draws smooth half-cosines for each inhale and exhale and horizontal sections for the holds. A fixed horizontal position marks the current point in time. Each phase takes up its actual fraction of the cycle. The bar shows linear progress through that same phase. Switching views keeps the current breath and all session counters.
 - `dist/exercises.js` contains eight short practices adapted from the Program Peace examples. Each has a stable identifier, suggested practice count, duration and three prompts. Keep identifiers stable to preserve the existing completion totals.
 - `dist/app.js` manages the interface, local persistence, session controls, exercise prompts and CSV export.
+- `dist/assessment.js` handles comparison summaries, the timing overlay and practice choices. `dist/trends.js` groups daily readings and draws the interactive chart.
+- `dist/coach.js`, `dist/challenge.js` and `dist/live-feedback.js` provide pace guidance, challenge progress and opt-in sound comparison. `dist/journey.css` styles the new views.
 - `dist/balance.js` computes ratios, validates saved summaries and combines guided or sampled times. `dist/practice.js` handles optional profiles, unit conversions and practice suggestions. `dist/balance.css` styles these views.
 - `dist/sound.js` provides short Web Audio cues and optional device speech. Vibration and screen wake lock depend on device support.
 - `dist/sampler.js`, `dist/sample-report.js`, `dist/sample-review.js` and `dist/sample.css` handle sample controls, manual timing, waveform review and results.

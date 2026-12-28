@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="pacer.css">
   <link rel="stylesheet" href="sample.css">
   <link rel="stylesheet" href="balance.css">
+  <link rel="stylesheet" href="journey.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -34,6 +35,7 @@
 </header>
 <main class="wrap">
   <section id="breathe" aria-label="Breathe">
+    <div id="assessmentStrip" hidden></div>
     <section class="panel natural" id="natural" hidden aria-label="Untimed practice">
       <h1 tabindex="-1">Breathe at your own pace</h1>
       <p>Practice together with a trusted adult. Take a few easy breaths, with no timer or holds.</p>
@@ -124,9 +126,12 @@
       </section>
       <aside class="panel active-info" id="activeInfo" aria-label="Current session" hidden></aside>
     </div>
+    <section id="liveFeedback" class="panel" hidden aria-label="Live microphone feedback"></section>
+    <div id="practiceExtras"></div>
     <section class="today" aria-labelledby="todayHeading">
       <div class="heading"><h2 id="todayHeading">Today’s Progress</h2><a href="#progress" class="link" id="viewProgress"><span data-icon="history" data-size="18"></span>View history</a></div>
       <div class="cards" id="todayCards"></div>
+      <div id="todayChallenge"></div>
     </section>
   </section>
   <section id="sample" hidden aria-label="Breath sample"></section>

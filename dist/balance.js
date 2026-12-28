@@ -44,8 +44,8 @@ export function combine(rows){
   return count?{count,inhale:ins/count,exhale:outs/count}:null
 }
 
-// Only these five fields can enter the sample log. The trace, raw data,
-// individual transitions, microphone settings and profile stay out.
+// Keep the five original fields readable. Optional interval statistics
+// support longitudinal measurements without retaining individual events.
 const methods={tap:'Taps',marked:'Marked',adjusted:'Adjusted',mic:'Microphone'}
 export const sampleMethod=row=>methods[row.method]
 export function sampleSummary(report,end){
@@ -53,19 +53,51 @@ export function sampleSummary(report,end){
   const method=report.manual?'tap':['marked','adjusted'].includes(report.method)?report.method:'mic'
   return {end,count,inhale,exhale,method}
 }
+export const naturalSample=row=>!row.kind || row.kind==='before'
+export const rateOf=row=>row.period?60/row.period:null
+export function observation(report,end){
+  const summary=sampleSummary(report,end)
+  const intervals=report.cycles.filter(c=>c.period>0).length
+  const {period,variability}=report.stats
+  return {...summary,duration:report.duration,
+    ...(intervals && period?{intervals,period}:{}),
+    ...(Number.isFinite(variability)?{variability}:{})}
+}
+const timestamp=t=>Number.isSafeInteger(t) && t>0 && t<=8640000000000000
 export function readSamples(data){
   if(!Array.isArray(data)) return []
   const rows=[]
+  const seen=new Set()
   for(const row of data){
-    if(!row || !Number.isSafeInteger(row.end) || row.end<=0 || row.end>8640000000000000 ||
+    if(!row || !timestamp(row.end) || seen.has(row.end) ||
        !Number.isSafeInteger(row.count) || row.count<1 || row.count>120 ||
        ![row.inhale,row.exhale].every(t=>Number.isFinite(t) && t>=.01 && t<=60) ||
        typeof row.method!=='string' || !Object.hasOwn(methods,row.method)) continue
     const {end,count,inhale,exhale,method}=row
-    rows.push({end,count,inhale,exhale,method})
+    const item={end,count,inhale,exhale,method}
+    if(row.kind!==undefined){
+      if(!['before','after','other'].includes(row.kind)) continue
+      item.kind=row.kind
+    }
+    if(row.kind==='after'){
+      if(!timestamp(row.beforeEnd) || row.beforeEnd>=end ||
+        !Number.isSafeInteger(row.practiceMs) || row.practiceMs<0 || row.practiceMs>10800000) continue
+      item.beforeEnd=row.beforeEnd
+      item.practiceMs=row.practiceMs
+    }
+    if(Number.isFinite(row.duration) && row.duration>0 && row.duration<=60.01) item.duration=row.duration
+    if(Number.isSafeInteger(row.intervals) && row.intervals>0 && row.intervals<=count &&
+       Number.isFinite(row.period) && row.period>=.4 && row.period<=60){
+      item.intervals=row.intervals
+      item.period=row.period
+      if(row.intervals>=3 && Number.isFinite(row.variability) && row.variability>=0 && row.variability<=60)
+        item.variability=row.variability
+    }
+    seen.add(end)
+    rows.push(item)
   }
   return rows.sort((a,b)=>b.end-a.end)
 }
 export function sameSample(a,b){
-  return a && ['end','count','inhale','exhale','method'].every(k=>a[k]===b[k])
+  return a && ['end','count','inhale','exhale','method','kind','duration','intervals','period','variability','beforeEnd','practiceMs'].every(k=>a[k]===b[k])
 }

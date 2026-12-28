@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { SoundFrames, framesPerSecond as hz } from '../dist/breath-signal.js'
 import { analyzeBreaths } from '../dist/breath-analysis.js'
 import { reportView, suggestedTimes } from '../dist/sample-report.js'
+import { LiveWindow } from '../dist/live-feedback.js'
 
 function near(actual,target,tolerance=.16){
   assert(Math.abs(actual-target)<tolerance,`${actual} expected near ${target}`)
@@ -70,6 +71,39 @@ test('a resonant close microphone with a clear taper is not rejected as room noi
     assert.deepEqual(analyzeBreaths(f,2).cycles,r.cycles)
     assert(reportView(r).includes('Adjust on waveform'))
   }
+})
+
+test('live sound timing is independent of the guide through repeated overlapping windows',()=>{
+  const input=airflow({duration:30,pace:[2,0,3,0]})
+  const live=new LiveWindow()
+  for(let i=0;i<5;i++){
+    for(const frame of input) live.push(frame,(live.time%(10*hz))/(10*hz))
+    assert.ok(live.frames.length<=60*hz)
+    assert.equal(live.guide.length,30*hz)
+    assert.ok(live.stats)
+    near(live.stats.inhale,2)
+    near(live.stats.exhale,3)
+    near(live.stats.rate,12)
+    const traces=live.paths()
+    for(const path of Object.values(traces)){
+      assert.ok(path.length>100)
+      assert.doesNotMatch(path,/NaN|Infinity/)
+    }
+  }
+  live.reset()
+  assert.deepEqual(live.paths(),{guide:'',estimate:'',sound:''})
+  assert.equal(live.stats,null)
+})
+
+test('live estimates clear when the sound stops and do not follow guide-only input',()=>{
+  const live=new LiveWindow()
+  for(const frame of airflow({duration:20})) live.push(frame,0)
+  assert.ok(live.stats)
+  const silent={level:-120,clip:0,tone:0,bands:new Array(13).fill(-120)}
+  for(let i=0;i<20*hz;i++) live.push(silent,i%100/100)
+  assert.equal(live.stats,null)
+  assert.equal(live.paths().estimate,'')
+  assert.ok(live.paths().guide.length)
 })
 
 test('contiguous inhales survive the noise floor and two exhales never become one cycle',()=>{

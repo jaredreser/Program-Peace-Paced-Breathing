@@ -5,7 +5,8 @@ import { framesPerSecond as hz } from './breath-signal.js'
 import { analyzeBreaths } from './breath-analysis.js'
 import { reportView, tappedReport, suggestedTimes } from './sample-report.js'
 import { showReview } from './sample-review.js'
-import { sampleSummary, sameSample } from './balance.js'
+import { observation, sameSample } from './balance.js'
+import { assessmentBanner, previewComparison, taskButton } from './assessment.js'
 
 const reasons={
   insecure:['Use a secure connection','Open this page over HTTPS to use your microphone, or use taps to time each phase.'],
@@ -54,7 +55,7 @@ function instructions(mode,seconds,marked){
     </ul>`
 }
 
-function panel(mode,seconds,marked){
+function panel(mode,seconds,marked,run){
   const manual=mode==='manual'||mode==='manualReady'
   const active=mode==='capture'||mode==='manual'
   const listening=mode==='capture'||mode==='ready'
@@ -74,8 +75,9 @@ function panel(mode,seconds,marked){
     manualReady:action('startTaps','Start on inhale','touch'),
     manual:action('tap','Tap on exhale','touch')
   }[mode]
-  return `<div class="sample-head"><h1 tabindex="-1">Sample your breathing</h1>
+  return `<div class="heading sample-head"><div><h1 tabindex="-1">Sample your breathing</h1>
       <p class="muted">${manual?'Time your natural rhythm without using a microphone.':'Estimate your inhale and exhale times. Microphone audio stays on this device.'}</p></div>
+      ${mode==='setup' && !run?taskButton('begin',icon('waves',20)+'Before &amp; after','secondary'):''}</div>
     <div class="sample-columns">
       <section class="sample-console" aria-label="Sample controls">
         <div class="mic-state">${icon(manual?'touch':'mic',18)}${sub}</div>
@@ -113,11 +115,11 @@ function errorView(reason){
   </section>`
 }
 
-export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample}){
+export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample,currentAssessment,assessmentAction}){
   const find=q=>root.querySelector(q)
   const control=key=>find('[data-sample="'+key+'"]')
   let mode='off', seconds=60, mic=null, guard=null, report=null, estimate=null
-  let sampleEnd=null
+  let sampleEnd=null, natural=true
   let frames=[], levels=[], taps=[], startTime=0, marked=null, lastInput=0, deadline=0, lastLevel=-Infinity
   const pending=()=>['permission','ready','capture','manual'].includes(mode)
   const now=()=>performance.now()
@@ -131,6 +133,7 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
     report=null
     estimate=null
     sampleEnd=null
+    natural=true
   }
   function top(){
     root.querySelector('h1')?.focus({preventScroll:true})
@@ -138,7 +141,22 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
   }
   function show(next){
     mode=next
-    root.innerHTML=panel(mode,seconds,marked)
+    const run=currentAssessment()
+    if(next==='setup' && run?.stage==='after' && run.pending){
+      mode='comparison'
+      root.innerHTML=assessmentBanner(run,true,true)+
+        `<div class="heading sample-head"><h1 tabindex="-1">Your second sample</h1>
+          <button class="secondary" data-sample="reset">Retake sample</button></div>
+        <div class="comparison-slot"></div>`
+      saveState()
+      return
+    }
+    if(next==='setup' && ['retry','untimed'].includes(run?.stage)){
+      root.innerHTML=assessmentBanner(run,true)
+      return
+    }
+    const banner=run && ['setup','manualReady'].includes(next)?assessmentBanner(run,true):''
+    root.innerHTML=banner+panel(mode,seconds,marked,run)
     if(mode==='capture'){
       control('mark').disabled=true
       control('finish').hidden=true
@@ -153,11 +171,23 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
   function fail(reason){
     release()
     mode='error'
-    root.innerHTML=errorView(reason)
+    const run=currentAssessment()
+    root.innerHTML=(run?assessmentBanner(run,true):'')+errorView(reason)
     top()
   }
   function leave(){
     if(mode==='off') return
+    // Navigation clears the waveform immediately. An assessment can resume
+    // in this tab from just the two timing summaries until the user ends it.
+    const run=currentAssessment()
+    if(report && !report.error && run){
+      if(run.stage==='after') run.pending=summary()
+      if(run.stage==='before'){
+        run.stage='retry'
+        run.before=summary()
+        run.seconds=seconds
+      }
+    }
     release()
     mode='off'
     root.replaceChildren()
@@ -170,16 +200,29 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
     showReview(root,report,edited=>results({...edited,canRestore:!!estimate}))
     top()
   }
+  function summary(){
+    const row=observation(report,sampleEnd)
+    if(!natural) row.kind='other'
+    return row
+  }
   function saveState(){
+    const run=currentAssessment()
+    if(run){
+      if(run.stage==='after') find('.comparison-slot').innerHTML=previewComparison(run,mode==='comparison'?run.pending:summary(),getSamples())
+      return
+    }
     const prior=getSamples().find(r=>r.end===sampleEnd)
-    const saved=sameSample(prior,sampleSummary(report,sampleEnd))
+    const saved=sameSample(prior,summary())
+    find('[data-natural]').checked=natural
+    find('[data-assess="choose"]').hidden=!natural
     control('save').textContent=saved?'Saved to Progress':prior?'Update saved sample':'Save to Progress'
     control('save').disabled=!!saved
     find('.save-note').textContent=saved?'Timing summary saved in this browser. View or delete it in Progress.':
-      prior?'Your saved summary still has the previous timings.':'Save just the date, method, breath count and average times in this browser.'
+      prior?'Your changes haven’t been saved yet.':'Save timing statistics, sample type and date on this browser. No audio is saved.'
   }
   function renderResults(){
-    root.innerHTML=reportView(report,isYoung())
+    const run=currentAssessment()
+    root.innerHTML=(run?assessmentBanner(run,true,true):'')+reportView(report,isYoung(),run?.stage)
     saveState()
   }
   function results(data){
@@ -318,9 +361,18 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
     find('#sampleState').textContent=count+' complete '+(count===1?'breath':'breaths')
     control('finishTaps').hidden=count===0
   }
+  root.addEventListener('change',event=>{
+    if(mode!=='results' || !event.target.matches('[data-natural]')) return
+    natural=event.target.checked
+    saveState()
+  })
   root.addEventListener('click',event=>{
     const b=event.target.closest('button')
     if(!b || b.disabled || b.hidden) return
+    if(b.dataset.assess){
+      assessmentAction(b.dataset.assess,mode==='results'?summary():currentAssessment()?.pending,seconds)
+      return
+    }
     if(mode==='setup' && b.dataset.seconds){
       seconds=Number(b.dataset.seconds)
       show('setup')
@@ -340,8 +392,12 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
         break
       case 'finish':
       case 'finishTaps': finish();break
-      case 'cancel':
-      case 'reset': reset();top();break
+      case 'cancel': reset();top();break
+      case 'reset': {
+        const run=currentAssessment()
+        if(run) delete run.pending
+        reset();top();break
+      }
       case 'manual':
         release()
         show('manualReady')
@@ -354,7 +410,7 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
       case 'restore': if(estimate) results(estimate);break
       case 'save': {
         if(mode!=='results') return
-        if(saveSample(sampleSummary(report,sampleEnd))) saveState()
+        if(saveSample(summary())) saveState()
         else find('.save-note').textContent='Couldn’t save in this browser. Your report is still open.'
         break
       }
@@ -374,8 +430,13 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
   })
   return {
     leave,interrupt,
+    restart(duration){
+      if(duration) seconds=duration
+      reset()
+      top()
+    },
     refreshReport(){if(mode==='results') renderResults()},
-    refreshSaved(){if(mode==='results') saveState()},
+    refreshSaved(){if(mode==='results'||mode==='comparison') saveState()},
     enter(inSession){
       if(inSession){
         if(mode==='busy') return
@@ -385,7 +446,10 @@ export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample
           <h1>Session in progress</h1>
           <p class="muted">Finish your current session before sampling so the guide’s sound cues won’t affect the microphone.</p>
           <a href="#breathe" class="primary">Return to session</a></div>`
-      }else if(mode==='off'||mode==='busy') reset()
+      }else if(mode==='off'||mode==='busy'){
+        if(currentAssessment()) seconds=currentAssessment().seconds
+        reset()
+      }
     }
   }
 }

@@ -67,7 +67,7 @@ function balanceAdvice({inhale,exhale},young){
   return 'You spent more time breathing in than out. If you’d like to try a longer exhale, let the air out gently. Return to your natural rhythm if it feels forced.'
 }
 
-export function reportView(report,young=false){
+export function reportView(report,young=false,step=''){
   const {stats,cycles,manual,duration,checked}=report
   const {inhale,exhale,rate,count,period,variability}=stats
   const single=count===1
@@ -85,10 +85,11 @@ export function reportView(report,young=false){
     'Check the colors against your breathing. Gray areas are left out of the phase times.'
   const rows=cycles.map((c,i)=>`<tr><th scope="row">${i+1}</th><td>${seconds(c.inhale)}</td><td>${seconds(c.exhale)}</td><td>${ratio(c.inhale,c.exhale)}</td><td>${c.period?seconds(c.period):'—'}</td></tr>`).join('')
   return `<div class="heading sample-head">
-      <div><h1 tabindex="-1">Your breathing pattern</h1>
+      <div><h1 tabindex="-1">${step==='before'?'Your first sample':step==='after'?'Your second sample':'Your breathing pattern'}</h1>
       <p class="muted">${source} · ${fmt(duration)} seconds · ${label} analyzed</p></div>
-      <button class="secondary" data-sample="reset">${icon('reset',18)}New sample</button>
+      <button class="secondary" data-sample="reset">${icon('reset',18)}${step?'Retake sample':'New sample'}</button>
     </div>
+    ${step==='after'?'<div class="comparison-slot"></div>':''}
     ${count<3?'<p class="brief-sample">'+(single?'These times describe one complete breath.':'These averages cover two complete breaths.')+(duration<59?' Try 60 seconds for a more representative average.':'')+'</p>':''}
     <div class="sample-metrics">
       ${metric(single?'Inhale':prefix+'inhale',seconds(inhale),single?'One breath':'Range '+range(stats.inhaleRange),'in')}
@@ -98,13 +99,18 @@ export function reportView(report,young=false){
     <article class="panel sample-card sample-balance">
       ${balanceView(stats)}
       <div class="bal-advice">
-        <h2>Reading your ratio</h2>
+        ${step?`<h2>${step==='before'?'Ready for practice?':'Check your second sample'}</h2>
+        <p>Review the timings below. ${report.trace?'Adjust the waveform if a boundary looks off.':'Retake the sample if you missed a change.'}</p>
+        ${step==='before'?'<button class="primary choose-practice" data-assess="choose">Choose practice</button>':''}`:
+        `<h2>Reading your ratio</h2>
         <p>${balanceAdvice(stats,young)}</p>
+        <label class="trend-opt"><input type="checkbox" data-natural checked>Include in my natural breathing trend</label>
         <div class="review-links">
           <button class="secondary" data-sample="save">Save to Progress</button>
           <button class="link" data-sample="pace">${young?'Practice tips':'Find my pace'}</button>
         </div>
         <p class="save-note" role="status"></p>
+        <button class="link compare-from-sample" data-assess="choose">Use as my before sample</button>`}
       </div>
     </article>
     <div class="sample-columns result-columns">
@@ -130,7 +136,7 @@ export function reportView(report,young=false){
           <div><dt>Cycle variation</dt><dd>${variability!==null?seconds(variability):'—'}</dd></div>
         </dl>
         <p class="muted">Variation is the standard deviation of at least three cycle lengths.</p>
-        ${young?'':times?`<div class="use-sample"><p>Set the guide to ${seconds(times[0])} in and ${seconds(times[2])} out, with both holds at zero.</p>
+        ${young||step?'':times?`<div class="use-sample"><p>Set the guide to ${seconds(times[0])} in and ${seconds(times[2])} out, with both holds at zero.</p>
           <button class="primary" data-sample="apply">${icon('curve')}Use this pace</button></div>`:
           single?'':`<p class="brief-sample">The guide supports inhales and exhales from 1 to 60 seconds. You can choose a comfortable pace in Session Setup.</p>`}
       </article>
