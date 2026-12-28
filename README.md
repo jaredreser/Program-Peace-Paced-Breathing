@@ -12,7 +12,15 @@ Run the automated tests with Node 22.8 or later using `node --test --test-isolat
 
 Use **Sample** or **Sample mine** on the Breathe screen. For microphone access, open the site directly over HTTPS or on localhost. On a phone or computer, choose 10, 30 or 60 seconds. The default is a minute. In a quiet room select **Enable microphone**, allow access and place the microphone near one side of your nose or mouth. Look for both phases on the level meter. Avoid blowing into it.
 
-Select **Start on inhale** when a natural inhale begins. For a timing check, optionally mark the start of the first exhale. Continue breathing comfortably with the page visible. The app analyzes the sample automatically. A longer sample can also be finished early after 10 seconds. **Tap instead** measures the intervals between taps at successive changes of direction, without opening the microphone.
+Select **Start on inhale** when a natural inhale begins. No more taps are needed. Marking the first exhale provides an optional timing check. A missed or late tap never changes the measured times or cancels the analysis. Continue breathing comfortably with the page visible. The app analyzes the sample automatically. A longer sample can also be finished early after 10 seconds. **Tap instead** measures the intervals between taps at successive changes of direction, without opening the microphone.
+
+### Review a sample
+
+The app looks for steady inhales followed by louder, fading exhales in the same volume signal you see on the meter. It also checks for individual sounds separated by quieter turns. A resonant microphone can concentrate sound in a few frequencies even in a quiet room. That alone does not rule out a usable sample.
+
+Check the blue inhale and turquoise exhale sections against your waveform. If a boundary is off, choose **Adjust on waveform**, select the transition, then tap the waveform or move the slider. The minus and plus buttons move in tenths of a second. **Use timings** updates the report. **Restore estimate** returns to the original analysis.
+
+If the app captures sound but cannot reliably separate the phases, it shows the waveform for review. Mark the start of an inhale, the start of the exhale, and the start of the next inhale. Continue for more cycles or choose **Use timings**. This is also available through **Mark from scratch** when adjusting an estimate. Pauses between your manual marks count toward the preceding phase. You can review the sample with the microphone off.
 
 The report shows estimated phase averages and ranges, a timeline, the ratio of inhale to exhale time and individual breath timings. Average cycle length uses intervals between successive inhale onsets, including quiet gaps. The rate is 60 divided by this mean in seconds. Cycle variation is the population standard deviation when three or more such intervals are available. A single pair is labeled as a brief observation. **Use this pace** copies rounded inhale and exhale means into Session Setup only when at least two pairs fit the guide's timing limits. It sets the two holds to zero, preserves the user's duration or cycle goal, and waits for the user to start.
 
@@ -20,7 +28,7 @@ The report shows estimated phase averages and ranges, a timeline, the ratio of i
 
 The microphone is opt-in. Short frames are processed locally in memory. The app has no audio recorder, audio upload, or saved sample history. Playback is silent. Capture ends on completion, cancellation, leaving Sample, hiding the page, interruption or a microphone check timeout. Leaving Sample clears the report. Only settings explicitly applied to the guide are stored. Sampling does not earn practice credit.
 
-These experimental estimates describe audible breathing sounds. A single microphone cannot establish airflow direction or distinguish silence from a breath hold. Labels alternate from the first marked inhale. Soft breathing can shorten estimates and missed sounds or speech can reverse the phase labels. Clipping, flat signals, unclear timing or a first exhale mark inconsistent with the audio can prompt a retry. Use taps when the microphone misses a phase. This feature is for breathing practice only. It cannot evaluate respiratory health.
+These experimental estimates describe audible breathing sounds. A single microphone cannot establish airflow direction or distinguish silence from a breath hold. The start tap anchors the first inhale. Sound shapes vary by person and device. Soft breathing can shorten estimates. A missed sound, repeated background noise or speech can lead to incorrect timings or reversed labels. Silence, clipping and incomplete breaths may leave too little evidence for a measurement. Use taps when the microphone misses a phase. This feature is for breathing practice only. It cannot evaluate respiratory health.
 
 ## Adjust your pace during a session
 
@@ -37,9 +45,10 @@ Timed sessions keep their original end time, excluding pauses. Sessions set by c
 - `dist/exercises.js` contains eight short practices adapted from the Program Peace examples. Each has a stable identifier, suggested practice count, duration and three prompts. Keep identifiers stable to preserve the existing completion totals.
 - `dist/app.js` manages the interface, local persistence, session controls, exercise prompts and CSV export.
 - `dist/sound.js` provides short Web Audio cues and optional device speech. Vibration and screen wake lock depend on device support.
-- `dist/sampler.js`, `dist/sample-report.js` and `dist/sample.css` handle sample controls, the manual alternative and results.
+- `dist/sampler.js`, `dist/sample-report.js`, `dist/sample-review.js` and `dist/sample.css` handle sample controls, manual timing, waveform review and results.
 - `dist/microphone.js`, `dist/breath-worklet.js` and `dist/breath-signal.js` handle audio input, lifecycle and short-time frequency analysis. Both the worklet and the legacy callback compute the same band levels at 25 frames per second.
-- `dist/breath-analysis.js` estimates activity relative to each band’s noise floor, separates sustained sounds, checks sample quality and calculates timings.
+- `dist/breath-shape.js` fits a falling sound followed by a steady section between successive onsets. It uses both amplitude and decibel levels and keeps original frame indices across quiet gaps.
+- `dist/breath-analysis.js` combines these estimates with checks for separate sounds, compares levels against local and frequency-specific noise floors, and calculates timings.
 - `dist/index.html`, `dist/styles.css`, `dist/pacer.css`, `dist/icons.js`, `dist/illustrations.js` and `dist/assets` contain the presentation and artwork.
 
 ## Session behavior

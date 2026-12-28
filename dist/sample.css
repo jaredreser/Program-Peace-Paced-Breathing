@@ -114,14 +114,14 @@
   content:''; display:block; width:10px; height:10px; flex:none; border-radius:50%; background:#1775d9;
 }
 .sample-key span:nth-child(2)::before,.sample-metric.out span::before { background:#45bfdc }
-.sample-key span:nth-child(3)::before { background:#9fb3c8 }
+.sample-key span:nth-child(3)::before { background:#8aa3bc }
 .sample-metric strong { font-weight:650; font-size:clamp(2rem,3.4vw,2.85rem); line-height:1.2; letter-spacing:-.04em }
 .sample-metric small { font-size:.95rem; color:var(--soft) }
 .sample-metric.rate { background:linear-gradient(122deg,#0b3c80,#0655a4); color:#fff; border-color:transparent }
 .sample-metric.rate small { color:#deedff }
 .sample-key { margin:23px 0 12px; justify-content:flex-start; flex-wrap:wrap; gap:8px 21px; font-size:.92rem }
 .sample-comparison { margin-top:9px; color:var(--ink); font-weight:530; line-height:1.5 }
-.sample-chart { width:100%; height:108px; background:#cedbe8; border-radius:9px; overflow:hidden }
+.sample-chart { width:100%; height:108px; background:#8aa3bc; border-radius:9px; overflow:hidden }
 .sample-chart .phase-in { fill:#1775d9 }
 .sample-chart .phase-out { fill:#36b2d0 }
 .sample-scale { justify-content:space-between; margin:8px 0 18px; font-size:.87rem; color:var(--soft) }
@@ -139,6 +139,36 @@
 .use-sample button { margin-top:14px; width:100% }
 .brief-sample { padding:14px 17px; background:var(--sky); border-radius:12px; margin-bottom:18px; color:var(--ink); line-height:1.5 }
 .sample-summary .brief-sample { margin:18px 0 0 }
+.review-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:16px }
+.review-links .link { min-height:42px }
+.wave-review { max-width:800px; margin:auto }
+.wave-review .sample-head { margin-bottom:18px }
+.wave-review .review-links { justify-content:space-between; margin-top:8px }
+.review-prompt,.review-select label { font-weight:650 }
+.review-select select {
+  appearance:auto; display:block; width:100%; padding:10px; border-radius:10px;
+  margin-top:7px; background:var(--wash); color:var(--ink); border:1px solid var(--line);
+}
+.wave-review .sample-key { margin:16px 0 10px }
+.wave-review .sample-plot { position:relative; cursor:crosshair; touch-action:manipulation }
+.wave-review .sample-chart { height:clamp(112px,20vw,174px) }
+.wave-cursor {
+  position:absolute; top:-3px; bottom:-3px; width:3px; transform:translateX(-50%); pointer-events:none;
+  background:#062959; border-radius:4px; box-shadow:0 0 0 1px #fff;
+}
+.wave-cursor:before {
+  content:''; position:absolute; top:-4px; left:50%; transform:translateX(-50%);
+  width:12px; height:12px; border-radius:50%; background:#062959; border:2px solid white;
+}
+.wave-review .sample-scale { margin-bottom:8px }
+.wave-seek,.wave-info { display:flex; align-items:center; gap:12px }
+.wave-seek button { width:44px; min-height:44px; padding:0; flex:none; touch-action:manipulation }
+.wave-seek input[type=range] { height:44px }
+.wave-info { justify-content:space-between; margin-top:6px }
+.wave-info output { font-size:1.2rem; font-weight:680; font-variant-numeric:tabular-nums; min-width:4em; color:var(--primary) }
+#sample .wave-info .muted { font-size:.9rem; text-align:right }
+.wave-actions { margin-top:14px; flex-wrap:wrap }
+.wave-actions [data-edit=undo] { flex:none }
 
 @media(min-width:931px) and (max-width:1250px){
   nav { position:static; transform:none; gap:clamp(13px,2vw,23px) }
@@ -193,6 +223,11 @@
   .sample-error .actions button { width:100% }
   .timeline table { font-size:.875rem }
   .timeline td,.timeline th { padding:8px 4px }
+  .wave-review .sample-head h1 { font-size:1.42rem }
+  .wave-actions [data-edit=use] { flex:1 0 100% }
+  .wave-review .review-links { gap:2px 12px }
+  .wave-review .sample-key { gap:5px 12px }
+  .sample-action [data-sample=mark] { font-size:.95rem; padding-inline:12px }
 }
 @media(max-width:359px){
   nav a { font-size:.78rem }

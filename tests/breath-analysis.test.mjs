@@ -98,21 +98,37 @@ test('a brief sample can show one complete pair without inventing a second pair'
   assert(!reportView(r).includes('Average inhale'))
   assert(!reportView(r).includes('Use this pace'))
 })
-test('short, quiet, constant, clipped and tonal signals return actionable errors',()=>{
+test('no invented times for short, silent, constant, clipped and pure-tone input',()=>{
   assert.equal(analyzeBreaths([]).error,'short')
   assert.equal(analyzeBreaths(simulate({duration:9})).error,'short')
   assert.equal(analyzeBreaths(simulate({noise:0,amplitude:0})).error,'quiet')
-  assert.equal(analyzeBreaths(simulate({amplitude:0,noise:.02})).error,'flat')
-  assert.equal(analyzeBreaths(simulate({amplitude:3})).error,'loud')
-  assert.equal(analyzeBreaths(simulate({mode:'tone'})).error,'noise')
+  for(const [settings,error] of [[{amplitude:0,noise:.02},'flat'],[{amplitude:3},'loud'],[{mode:'tone'},'unclear']]){
+    const r=analyzeBreaths(simulate(settings))
+    assert.equal(r.error,error)
+    assert(!r.stats)
+    assert.equal(r.trace.length,30*hz)
+    assert(r.trace.every(v=>Number.isFinite(v) && v>=0 && v<=1))
+  }
 })
-test('missing initial sound or an inconsistent first exhale mark prevents a result',()=>{
+test('an optional tap can confirm a turn but never change or veto the measured times',()=>{
   const f=simulate()
-  assert.equal(analyzeBreaths(f,4.8).error,'mark')
-  const missedStart=f.slice(2*hz+1)
-  assert.equal(analyzeBreaths(missedStart,1.5).error,'mark')
+  const handsFree=analyzeBreaths(f)
+  for(const tap of [.5,2,4.8,9]){
+    const r=analyzeBreaths(f,tap)
+    assert(!r.error)
+    assert.equal(r.checked,tap===2)
+    assert.deepEqual(r.cycles,handsFree.cycles)
+  }
+})
+test('silence before the first audible inhale stays uncounted',()=>{
+  const f=simulate()
   const silence=simulate({duration:2,noise:0,amplitude:0})
-  assert.equal(analyzeBreaths([...silence,...f]).error,'start')
+  const r=analyzeBreaths([...silence,...f])
+  assert(!r.error)
+  near(r.cycles[0].start,2,.3)
+  near(r.stats.inhale,2)
+  near(r.stats.exhale,3)
+  near(r.stats.rate,12)
 })
 test('manual tap results use only complete pairs and preserve real variation',()=>{
   const r=tappedReport([0,2,5,8,11,13,18,19],20)

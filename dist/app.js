@@ -668,7 +668,8 @@ function guidePage(){
     <p>Your latest pace carries over to the next regular session. Changes made during an exercise apply to that exercise only.</p>
     <h3>Sample your natural rhythm</h3>
     <p>Open <a class="sample-inline" href="#sample">Sample</a> in a quiet room. Choose 10, 30 or 60 seconds. Select Enable microphone and allow access. Place the microphone a few centimeters to one side of your nose or mouth, out of the direct airflow. Breathe comfortably without forcing a sound.</p>
-    <p>Tap as you start to inhale. You can also mark the start of your first exhale to check the timing. The app looks for alternating sounds, so a missed breath or another sound can reverse the labels. Longer quiet gaps are left out of phase estimates. Use Tap instead if both phases are hard to hear.</p>
+    <p>Tap Start on inhale and let the sample run. The microphone can pick up a steady inhale followed by a louder exhale that fades, or separate sounds with quieter turns. Marking the first exhale is optional. A missed tap won’t invalidate the sample.</p>
+    <p>Check the colors on the waveform. If a transition is off, choose Adjust on waveform, select the transition and move the line. You can also mark breaths yourself, starting with an inhale, then an exhale and the next inhale. Use Tap instead to time your breathing without the microphone.</p>
     <p>The microphone turns off when you finish, cancel or leave the sample. Audio stays on your device and is never saved. Only timings you choose to apply go into Session Setup. Samples are for practice and can’t diagnose a breathing problem.</p>
     <h3>Practice with an exercise</h3>
     <p>Open Exercises to choose a timed practice. Review the steps before you start. During a session, the smaller guide follows you to other pages here. Keep this tab open and your device awake for consistent sound cues.</p>

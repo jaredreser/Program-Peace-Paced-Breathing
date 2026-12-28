@@ -4,6 +4,7 @@ import { Microphone } from './microphone.js'
 import { framesPerSecond as hz } from './breath-signal.js'
 import { analyzeBreaths } from './breath-analysis.js'
 import { reportView, tappedReport, suggestedTimes } from './sample-report.js'
+import { showReview } from './sample-review.js'
 
 const reasons={
   insecure:['Use a secure connection','Open this page over HTTPS to use your microphone, or use taps to time each phase.'],
@@ -16,14 +17,7 @@ const reasons={
   timeout:['Microphone request timed out','Check the browser’s permission prompt and try again when ready.'],
   idle:['Microphone turned off','The microphone check timed out. Try again when you’re ready to start.'],
   quiet:['Too quiet to measure','Move the microphone closer to your nose or mouth. Keep breathing comfortably. No need to breathe harder.'],
-  loud:['Too much airflow or noise','Move the microphone a little farther away and off to one side, out of the direct airflow.'],
-  flat:['No clear rise and fall','Find a quieter space away from fans. Position the microphone near your nose or mouth and check the sound meter.'],
-  noise:['Too much background sound','Try again somewhere quiet, without talking or other audio playing.'],
   short:['Sample too short','Let the microphone listen for at least 10 seconds.'],
-  start:['First inhale unclear','Tap Start on inhale just as you begin breathing in. Make sure the microphone can pick up both phases.'],
-  mark:['First exhale unclear','Your exhale mark didn’t line up with the next sound. Move the microphone slightly and try marking it again.'],
-  few:['Too few complete breaths','Try a longer sample or move the microphone a little closer. There’s no need to speed up.'],
-  unclear:['Couldn’t separate the phases','Some sounds were hard to distinguish. Check that the meter responds to both parts of your breath, or time them with taps.'],
   taps:['A full cycle needs three taps','Tap once at the start of an inhale, again on exhale and once more at the next inhale.']
 }
 const action=(id,text,svg='',style='sample-main')=>
@@ -41,7 +35,7 @@ function instructions(mode,seconds,marked){
   }
   if(mode==='capture'){
     return `<h2>Listening to your breath</h2><ul class="sample-steps">
-      ${!marked?step('touch','Check your first exhale','For an extra timing check, tap once as your first exhale starts. You can also let the sample run hands-free.') : ''}
+      ${!marked?step('touch','No extra taps needed','You can mark your first exhale as a timing check. The app estimates your rhythm either way.') : ''}
       ${step('wind','Breathe naturally','Stay still, keep the microphone in place and avoid speaking. You don’t need to follow the sound meter.')}
       ${step('clock','Keep this page open','The microphone turns off automatically at the end of the sample. Cancel at any time to discard it.')}
     </ul>`
@@ -54,8 +48,8 @@ function instructions(mode,seconds,marked){
     '<h2>Microphone check</h2>'}
     <ul class="sample-steps">
       ${step('mic','Find a quiet spot','Place the microphone a few centimeters to one side of your nose or mouth. Avoid blowing into it.')}
-      ${step('voice','Check the sound meter','Breathe comfortably. Look for a rise in sound on both the inhale and the exhale.')}
-      ${step('touch','Start as you breathe in','Tap Start on inhale, then breathe naturally. The app uses your first inhale to label the sounds.')}
+      ${step('voice','Check the sound meter','Breathe comfortably. An inhale may sound steady while an exhale starts louder and fades.')}
+      ${step('touch','Start as you breathe in','Tap Start on inhale, then breathe naturally. You can check the waveform when you finish.')}
     </ul>`
 }
 
@@ -65,7 +59,7 @@ function panel(mode,seconds,marked){
   const listening=mode==='capture'||mode==='ready'
   const title={
     setup:'Ready to sample',permission:'Waiting for access',ready:'Check your microphone',
-    capture:'Listening',manualReady:'Ready to start',manual:'Tap at each change'
+    capture:'Breathe naturally',manualReady:'Ready to start',manual:'Tap at each change'
   }[mode]
   const sub={
     setup:'Microphone off',permission:'Check your browser prompt',ready:'Microphone on',
@@ -75,7 +69,7 @@ function panel(mode,seconds,marked){
     setup:action('enable','Enable microphone','mic'),
     permission:'<p class="permission-prompt">Allow microphone access to continue.</p>',
     ready:action('start','Start on inhale','wind'),
-    capture:action('mark','Mark first exhale','touch')+'<span class="mark-confirm" hidden>'+icon('check',20)+'First exhale marked</span>'+action('finish','Finish early','check'),
+    capture:action('mark','Mark first exhale (optional)','touch')+'<span class="mark-confirm" hidden>'+icon('check',20)+'First exhale marked</span>'+action('finish','Finish early','check'),
     manualReady:action('startTaps','Start on inhale','touch'),
     manual:action('tap','Tap on exhale','touch')
   }[mode]
@@ -121,7 +115,7 @@ function errorView(reason){
 export function createSampler(root,apply){
   const find=q=>root.querySelector(q)
   const control=key=>find('[data-sample="'+key+'"]')
-  let mode='off', seconds=60, mic=null, guard=null, report=null
+  let mode='off', seconds=60, mic=null, guard=null, report=null, estimate=null
   let frames=[], levels=[], taps=[], startTime=0, marked=null, lastInput=0, deadline=0, lastLevel=-Infinity
   const pending=()=>['permission','ready','capture','manual'].includes(mode)
   const now=()=>performance.now()
@@ -133,6 +127,7 @@ export function createSampler(root,apply){
     frames=[]
     taps=[]
     report=null
+    estimate=null
   }
   function top(){
     root.querySelector('h1')?.focus({preventScroll:true})
@@ -167,9 +162,16 @@ export function createSampler(root,apply){
   function interrupt(){
     if(pending()) fail('interrupted')
   }
+  function review(){
+    mode='review'
+    showReview(root,report,edited=>results({...edited,canRestore:!!estimate}))
+    top()
+  }
   function results(data){
-    if(data.error) return fail(data.error)
+    if(data.error && !data.trace) return fail(data.error)
     report=data
+    if(data.error) return review()
+    if(!estimate && ['peaks','taper'].includes(data.method)) estimate=data
     mode='results'
     root.innerHTML=reportView(report)
     top()
@@ -330,6 +332,9 @@ export function createSampler(root,apply){
         break
       case 'startTaps': if(mode==='manualReady') begin(true);break
       case 'tap': if(mode==='manual') tap();break
+      case 'review': if(mode==='results' && report.trace) review();break
+      case 'back': if(mode==='review' && !report.error) results(report);break
+      case 'restore': if(estimate) results(estimate);break
       case 'apply': {
         const times=report && suggestedTimes(report)
         if(times) apply(times)
@@ -338,9 +343,10 @@ export function createSampler(root,apply){
     }
   })
   document.addEventListener('visibilitychange',()=>{if(document.hidden) interrupt()})
-  window.addEventListener('pagehide',()=>{if(pending() || mode==='results') reset()})
+  window.addEventListener('pagehide',()=>{if(pending() || report) reset()})
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && pending()) {reset();top()}
+    else if(event.key==='Escape' && mode==='review' && !report.error) results(report)
   })
   return {
     leave,interrupt,

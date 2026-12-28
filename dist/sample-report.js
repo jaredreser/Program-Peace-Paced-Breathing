@@ -20,33 +20,37 @@ export function tappedReport(taps,duration){
   for(let i=0;i+2<taps.length;i+=2){
     const [start,outStart,end]=taps.slice(i,i+3)
     if(end>duration) break
-    if(outStart-start<.4 || end-outStart<.4) return {error:'taps'}
+    if(outStart-start<.4-1e-8 || end-outStart<.4-1e-8) return {error:'taps'}
     cycles.push({start,outStart,inhale:outStart-start,exhale:end-outStart,period:end-start})
   }
   if(!cycles.length) return {error:'taps'}
   return {duration,cycles,stats:sampleStats(cycles),manual:true}
 }
 
-function graph({duration,cycles,trace}){
+export function phaseBlocks(cycles,duration){
   const blocks=[]
   const x=t=>Math.round(1000*t/duration)
   for(const c of cycles){
     for(const [phase,start,length] of [['in',c.start,c.inhale],['out',c.outStart,c.exhale]]){
-      blocks.push(`<rect class="phase-${phase}" x="${x(start)}" width="${Math.max(1,x(start+length)-x(start)-1)}" height="100"/>`)
+      if(length>0) blocks.push(`<rect class="phase-${phase}" x="${x(start)}" width="${Math.max(1,x(start+length)-x(start)-1)}" height="100"/>`)
     }
   }
+  return blocks.join('')
+}
+
+export function graph({duration,cycles=[],trace}){
   let wave=''
   if(trace){
-    const heights=trace.map(v=>Math.min(45,v*36))
-    const upper=heights.map((h,i)=>`${i*1000/trace.length},${50-h}`)
-    const lower=heights.map((h,i)=>`${i*1000/trace.length},${50+h}`).reverse()
+    const point=(i,sign)=>(i*1000/(trace.length-1)).toFixed(2)+','+(50+sign*trace[i]*45).toFixed(1)
+    const upper=trace.map((_,i)=>point(i,-1))
+    const lower=trace.map((_,i)=>point(i,1)).reverse()
     wave=`<polygon fill="#fff" opacity=".86" points="${upper.join(' ')} ${lower.join(' ')}"/>`
   }
   const scale=Array.from({length:5},(_,i)=>'<span>'+fmt(duration*i/4)+'s</span>').join('')
   return `<div class="sample-key"><span>Inhale</span><span>Exhale</span><span>Uncounted</span></div>
-    <svg class="sample-chart" aria-hidden="true" viewBox="0 0 1000 100" preserveAspectRatio="none">
-      ${blocks.join('')}${wave}
-    </svg>
+    <div class="sample-plot"><svg class="sample-chart" aria-hidden="true" viewBox="0 0 1000 100" preserveAspectRatio="none">
+      <g class="phase-blocks">${phaseBlocks(cycles,duration)}</g>${wave}
+    </svg></div>
     <div class="sample-scale" aria-hidden="true">${scale}</div>`
 }
 
@@ -60,12 +64,17 @@ export function reportView(report){
   const {inhale,exhale,rate,count,period,variability}=stats
   const single=count===1
   const times=suggestedTimes(report)
-  const source=manual?'Manual taps':'Microphone estimate · Experimental'
+  const edited=report.method==='marked'
+  const adjusted=report.method==='adjusted'
+  const source=manual?'Manual taps':edited?'Marked on waveform':adjusted?'Adjusted on waveform':'Microphone estimate · Experimental'
   const prefix=single?'':'Average '
   const label=count+(single?' breath':' breaths')
   const note=manual?'Taps measure the time between changes of direction, including any pauses.':
-    'The first sound is labeled as an inhale. '+(checked?'Your first exhale mark matched the next sound. ':'')+
-    'A missed sound can reverse the labels. Gray areas include longer quiet gaps and unfinished breaths. Very soft breathing can make the times look shorter.'
+    edited?'These times use your marks. Pauses between marks count toward the previous phase.':
+    adjusted?'These times use your adjusted boundaries. Gray areas are left out of the phase times.':
+    (report.method==='taper'?'The estimate follows the steadier sounds into louder, fading exhales. ':'The first detected sound is labeled as an inhale. ')+
+    (checked?'Your exhale tap matched the estimate. ':'')+
+    'Check the colors against your breathing. Gray areas are left out of the phase times.'
   const difference=Math.abs(rounded(exhale)-rounded(inhale))
   const comparison=difference<.05?'Your inhales and exhales averaged the same length.':
     `Your ${exhale>inhale?'exhales':'inhales'} averaged ${seconds(difference)} longer than your ${exhale>inhale?'inhales':'exhales'}.`
@@ -75,7 +84,7 @@ export function reportView(report){
       <p class="muted">${source} · ${fmt(duration)} seconds · ${label} analyzed</p></div>
       <button class="secondary" data-sample="reset">${icon('reset',18)}New sample</button>
     </div>
-    ${count<3?'<p class="brief-sample">'+(single?'Only one complete breath was detected. These times describe that breath.':'Only two complete breaths were detected.')+' Try 60 seconds for a more representative average.</p>':''}
+    ${count<3?'<p class="brief-sample">'+(single?'These times describe one complete breath.':'These averages cover two complete breaths.')+(duration<59?' Try 60 seconds for a more representative average.':'')+'</p>':''}
     <div class="sample-metrics">
       ${metric(single?'Inhale':prefix+'inhale',seconds(inhale),single?'One breath':'Range '+range(stats.inhaleRange),'in')}
       ${metric(single?'Exhale':prefix+'exhale',seconds(exhale),single?'One breath':'Range '+range(stats.exhaleRange),'out')}
@@ -86,7 +95,10 @@ export function reportView(report){
         <h2>Breath by breath</h2>
         ${single?'':'<p class="sample-comparison">'+comparison+'</p>'}
         ${graph(report)}
+        ${report.irregular?'<p class="brief-sample">The timing varied across breaths. Check for any missed transitions before using this pace.</p>':''}
         <p class="muted">${note}</p>
+        ${report.trace?`<div class="review-links"><button class="secondary" data-sample="review">${icon('settings',18)}Adjust on waveform</button>
+          ${report.canRestore?'<button class="link" data-sample="restore">Restore estimate</button>':''}</div>`:''}
         <details><summary>View individual times</summary>
         <div class="table-scroll"><table>
           <thead><tr><th scope="col">Breath</th><th scope="col">Inhale</th><th scope="col">Exhale</th><th scope="col">Cycle</th></tr></thead>
