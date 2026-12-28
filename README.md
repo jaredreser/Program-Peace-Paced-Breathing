@@ -26,9 +26,29 @@ The report shows estimated phase averages and ranges, a timeline, the ratio of i
 
 ### Privacy and limitations
 
-The microphone is opt-in. Short frames are processed locally in memory. The app has no audio recorder, audio upload, or saved sample history. Playback is silent. Capture ends on completion, cancellation, leaving Sample, hiding the page, interruption or a microphone check timeout. Leaving Sample clears the report. Only settings explicitly applied to the guide are stored. Sampling does not earn practice credit.
+The microphone is opt-in. Short frames are processed locally in memory. The app has no audio recorder or audio upload. Playback is silent. Capture ends on completion, cancellation, leaving Sample, hiding the page, interruption or a microphone check timeout. Leaving Sample clears the waveform and report. Sampling does not earn practice credit.
+
+**Save to Progress** stores only the date and time, method, number of breaths and two phase averages on this browser. Corrections and restored estimates replace a saved summary only after **Update saved sample**. Each sample can be deleted separately. Sample and session histories have separate CSV exports.
 
 These experimental estimates describe audible breathing sounds. A single microphone cannot establish airflow direction or distinguish silence from a breath hold. The start tap anchors the first inhale. Sound shapes vary by person and device. Soft breathing can shorten estimates. A missed sound, repeated background noise or speech can lead to incorrect timings or reversed labels. Silence, clipping and incomplete breaths may leave too little evidence for a measurement. Use taps when the microphone misses a phase. This feature is for breathing practice only. It cannot evaluate respiratory health.
+
+## Inhale and exhale tracking
+
+The first number is always inhale. For 4 seconds in and 6 out, the normalized ratio is 1:1.50 and the exhale is 50% longer. For 5 in and 7 out, it is 1:1.40 and the exhale is 40% longer. The second pattern has a longer cycle but a smaller proportional difference.
+
+In each history, the ratio is total exhale time divided by total inhale time. Averages are weighted by breath count. Comparisons use unrounded durations, and the CSV includes the numeric quotient. Sample results also show the ratio for each breath. Quiet gaps outside the detected phases are excluded. Taps and manual marks can include pauses.
+
+Guided times are the seconds the guide spent on inhales and exhales over full cycles, including edits during a phase. Pauses, both holds and unfinished cycles are excluded. Earlier sessions with a fixed pace can be included. Earlier edited sessions without phase totals have blank ratio fields. The guide does not measure breathing.
+
+## Find my pace
+
+Open **Breathe → Find my pace**, **Settings → Edit profile** or **Find my pace** on a sample report. Adults can select a comfortable starting point, choose equal or shorter phases, try a slower pace, or use the timings of a comfortable sample. If at least two measured breaths fit the guide and the average exhale is no longer than the inhale, an adult can also add half a second to the sampled exhale. Using a pace sets both holds to zero and waits for the user to start.
+
+Children and teens can practice together with an adult using untimed prompts. Saving an under-18 profile makes that the default Breathe view. Timed controls remain available by explicit choice. The under-18 option is a conservative interface choice.
+
+All fields are optional. **Save profile** remembers age group, comfort choice, gender, height, weight and unit preference in this browser. Measurements support feet, inches and pounds or centimeters and kilograms. **Clear profile** removes the profile independently of practice history. Profile data stays out of exports. Anyone sharing this browser can see local entries.
+
+The app uses comfort, age group and user-selected samples for guidance. The evidence does not establish target seconds from gender, height or weight. See the [research notes](RESEARCH.md) for studies, clinical guidance and limitations.
 
 ## Adjust your pace during a session
 
@@ -44,6 +64,7 @@ Timed sessions keep their original end time, excluding pauses. Sessions set by c
 - `dist/guide.js` draws smooth half-cosines for each inhale and exhale and horizontal sections for the holds. A fixed horizontal position marks the current point in time. Each phase takes up its actual fraction of the cycle. The bar shows linear progress through that same phase. Switching views keeps the current breath and all session counters.
 - `dist/exercises.js` contains eight short practices adapted from the Program Peace examples. Each has a stable identifier, suggested practice count, duration and three prompts. Keep identifiers stable to preserve the existing completion totals.
 - `dist/app.js` manages the interface, local persistence, session controls, exercise prompts and CSV export.
+- `dist/balance.js` computes ratios, validates saved summaries and combines guided or sampled times. `dist/practice.js` handles optional profiles, unit conversions and practice suggestions. `dist/balance.css` styles these views.
 - `dist/sound.js` provides short Web Audio cues and optional device speech. Vibration and screen wake lock depend on device support.
 - `dist/sampler.js`, `dist/sample-report.js`, `dist/sample-review.js` and `dist/sample.css` handle sample controls, manual timing, waveform review and results.
 - `dist/microphone.js`, `dist/breath-worklet.js` and `dist/breath-signal.js` handle audio input, lifecycle and short-time frequency analysis. Both the worklet and the legacy callback compute the same band levels at 25 frames per second.

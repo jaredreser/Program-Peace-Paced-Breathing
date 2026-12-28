@@ -41,6 +41,21 @@ function airflow({rate=16000,duration=30,pace=[2,0,3,0],gain=5,tail=.08,bass=0,
   return frames
 }
 
+test('the sample report distinguishes a slower rate from a proportionally longer exhale',()=>{
+  for(const [pace,ratio,difference,rate] of [
+    [[4,0,6,0],'1 : 1.50','Exhale 50% longer',6],
+    [[5,0,7,0],'1 : 1.40','Exhale 40% longer',5],
+    [[5,0,5,0],'1 : 1.00','About equal',6]
+  ]){
+    const result=analyzeBreaths(airflow({pace,duration:60}))
+    const view=reportView(result)
+    assert.ok(view.includes(ratio))
+    assert.ok(view.includes(difference))
+    near(result.stats.rate,rate)
+    assert.deepEqual(suggestedTimes(result),pace)
+  }
+})
+
 test('a resonant close microphone with a clear taper is not rejected as room noise',()=>{
   for(const rate of [16000,44100,48000]){
     const f=airflow({bass:.99,rate})

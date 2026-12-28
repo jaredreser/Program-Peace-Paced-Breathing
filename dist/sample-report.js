@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { validTimes, fmt } from './engine.js'
 import { sampleStats } from './breath-analysis.js'
+import { balanceView, ratio } from './balance.js'
 
 const seconds=x=>x.toFixed(1)+' s'
 const range=([low,high])=>low.toFixed(1)+'–'+seconds(high)
@@ -59,7 +60,14 @@ function metric(name,value,note,style){
     <span>${name}</span><strong>${value}</strong><small>${note}</small>
   </div>`
 }
-export function reportView(report){
+function balanceAdvice({inhale,exhale},young){
+  if(young) return 'Let each breath take its own time. There’s no number to reach. Practice together with a trusted adult.'
+  if(Math.abs(exhale/inhale-1)<.05) return 'The two phases are close in length. Keeping them even is fine. For a longer exhale, let the air out a little more slowly if that feels easy.'
+  if(exhale>inhale) return 'You spent more time breathing out than in. If this felt easy, you can keep this rhythm. There’s no need to stretch it further.'
+  return 'You spent more time breathing in than out. If you’d like to try a longer exhale, let the air out gently. Return to your natural rhythm if it feels forced.'
+}
+
+export function reportView(report,young=false){
   const {stats,cycles,manual,duration,checked}=report
   const {inhale,exhale,rate,count,period,variability}=stats
   const single=count===1
@@ -75,10 +83,7 @@ export function reportView(report){
     (report.method==='taper'?'The estimate follows the steadier sounds into louder, fading exhales. ':'The first detected sound is labeled as an inhale. ')+
     (checked?'Your exhale tap matched the estimate. ':'')+
     'Check the colors against your breathing. Gray areas are left out of the phase times.'
-  const difference=Math.abs(rounded(exhale)-rounded(inhale))
-  const comparison=difference<.05?'Your inhales and exhales averaged the same length.':
-    `Your ${exhale>inhale?'exhales':'inhales'} averaged ${seconds(difference)} longer than your ${exhale>inhale?'inhales':'exhales'}.`
-  const rows=cycles.map((c,i)=>`<tr><th scope="row">${i+1}</th><td>${seconds(c.inhale)}</td><td>${seconds(c.exhale)}</td><td>${c.period?seconds(c.period):'—'}</td></tr>`).join('')
+  const rows=cycles.map((c,i)=>`<tr><th scope="row">${i+1}</th><td>${seconds(c.inhale)}</td><td>${seconds(c.exhale)}</td><td>${ratio(c.inhale,c.exhale)}</td><td>${c.period?seconds(c.period):'—'}</td></tr>`).join('')
   return `<div class="heading sample-head">
       <div><h1 tabindex="-1">Your breathing pattern</h1>
       <p class="muted">${source} · ${fmt(duration)} seconds · ${label} analyzed</p></div>
@@ -90,10 +95,21 @@ export function reportView(report){
       ${metric(single?'Exhale':prefix+'exhale',seconds(exhale),single?'One breath':'Range '+range(stats.exhaleRange),'out')}
       ${metric('Breaths per minute',rate?rate.toFixed(1):'—',period?seconds(period)+' per cycle':'Need another inhale','rate')}
     </div>
+    <article class="panel sample-card sample-balance">
+      ${balanceView(stats)}
+      <div class="bal-advice">
+        <h2>Reading your ratio</h2>
+        <p>${balanceAdvice(stats,young)}</p>
+        <div class="review-links">
+          <button class="secondary" data-sample="save">Save to Progress</button>
+          <button class="link" data-sample="pace">${young?'Practice tips':'Find my pace'}</button>
+        </div>
+        <p class="save-note" role="status"></p>
+      </div>
+    </article>
     <div class="sample-columns result-columns">
       <article class="panel sample-card timeline">
         <h2>Breath by breath</h2>
-        ${single?'':'<p class="sample-comparison">'+comparison+'</p>'}
         ${graph(report)}
         ${report.irregular?'<p class="brief-sample">The timing varied across breaths. Check for any missed transitions before using this pace.</p>':''}
         <p class="muted">${note}</p>
@@ -101,7 +117,7 @@ export function reportView(report){
           ${report.canRestore?'<button class="link" data-sample="restore">Restore estimate</button>':''}</div>`:''}
         <details><summary>View individual times</summary>
         <div class="table-scroll"><table>
-          <thead><tr><th scope="col">Breath</th><th scope="col">Inhale</th><th scope="col">Exhale</th><th scope="col">Cycle</th></tr></thead>
+          <thead><tr><th scope="col">Breath</th><th scope="col">Inhale</th><th scope="col">Exhale</th><th scope="col">In : out</th><th scope="col">Cycle</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
         <p class="muted">A cycle runs from the start of one inhale to the start of the next, including quiet gaps. The rate uses only these intervals.</p></details>
@@ -109,15 +125,15 @@ export function reportView(report){
       <article class="panel sample-card sample-summary">
         <h2>Timing details</h2>
         <dl>
-          <div><dt>Inhale to exhale</dt><dd>1 : ${(exhale/inhale).toFixed(2)}</dd></div>
+          <div><dt>Difference</dt><dd>${seconds(Math.abs(exhale-inhale))}</dd></div>
           <div><dt>Average cycle</dt><dd>${period?seconds(period):'—'}</dd></div>
           <div><dt>Cycle variation</dt><dd>${variability!==null?seconds(variability):'—'}</dd></div>
         </dl>
         <p class="muted">Variation is the standard deviation of at least three cycle lengths.</p>
-        ${times?`<div class="use-sample"><p>Set the guide to ${seconds(times[0])} in and ${seconds(times[2])} out, with both holds at zero.</p>
+        ${young?'':times?`<div class="use-sample"><p>Set the guide to ${seconds(times[0])} in and ${seconds(times[2])} out, with both holds at zero.</p>
           <button class="primary" data-sample="apply">${icon('curve')}Use this pace</button></div>`:
           single?'':`<p class="brief-sample">The guide supports inhales and exhales from 1 to 60 seconds. You can choose a comfortable pace in Session Setup.</p>`}
       </article>
     </div>
-    <p class="sample-privacy">${icon('lock',17)}<span>${manual?'No microphone was used.':'Microphone off. No audio was saved.'} This report clears when you leave. For breathing practice only.</span></p>`
+    <p class="sample-privacy">${icon('lock',17)}<span>${manual?'No microphone was used.':'Microphone off. No audio was saved.'} Only summaries you save stay in Progress. The full report clears when you leave. For breathing practice only.</span></p>`
 }

@@ -5,6 +5,8 @@ import { cue, silence, unlock } from './sound.js'
 import { exercises } from './exercises.js'
 import { icon, hydrateIcons } from './icons.js'
 import { createSampler } from './sampler.js'
+import { balanceView, combine, comparison, ratio, readSamples, sampleMethod, sessionSummary } from './balance.js'
+import { profileData, paceDialog } from './practice.js'
 
 const $ = id=>document.getElementById(id)
 const el = (id, html)=>$(id).innerHTML = html
@@ -34,6 +36,14 @@ function save(key, value){
   try {localStorage.setItem('pp.v1.'+key, JSON.stringify(value));return true}
   catch {toast('Browser storage is unavailable. Changes will only last until you reload.')}
 }
+const loadProfile=()=>profileData(read('profile',null),navigator.language==='en-US'?'us':'metric')
+let profile=loadProfile()
+const isYoung=()=>profile.age==='young'
+const getSamples=()=>readSamples(read('samples',[]))
+function saveSample(row){
+  const updated=readSamples([row,...getSamples().filter(s=>s.end!==row.end)])
+  return updated.some(s=>s.end===row.end) && save('samples',updated)
+}
 function getSessions(fallback=[]){
   const data=read('sessions',fallback)
   if(!Array.isArray(data)) return fallback
@@ -55,6 +65,12 @@ let metrics=stats(records)
 let session=null, screen=''
 let interval, frame, lastCue, lock, modalAction, filter='All', historyCount=8
 const dialog=$('dialog')
+dialog.addEventListener('close',()=>{
+  if(!dialog.open && dialog.querySelector('#paceForm')){
+    dialog.replaceChildren()
+    modalAction=null
+  }
+})
 const scene=$('scene')
 hydrateIcons()
 const pacer=createGuide(scene)
@@ -143,6 +159,9 @@ const controls=labels.map((label,i)=>{
 })
 
 function paintTimings(times){
+  const input=times[0],output=times[2]
+  const status=document.querySelector(session?'#liveBalance':'#setupBalance .pace-readout')
+  status.innerHTML=`<span>In : out <b>${ratio(input,output)}</b></span><small>${comparison(input,output)}</small>`
   controls.forEach(({r,b,less,more},i)=>{
     const value=times[i]
     // Don't shrink the scale under the pointer during a drag from a long interval.
@@ -395,6 +414,7 @@ function flow(exercise){
     </div>
     <div class="track"><div id="timeBar"></div></div>
     <div class="heading pace-heading"><span id="paceHeading">Adjust pace</span><span id="liveRate"></span></div>
+    <div id="liveBalance" class="pace-readout"></div>
     <div id="paceFoot">
       ${exercise?`<div class="tip"><div class="badge">${icon(exercise.icon)} Practice cue</div><p id="practiceTip"></p></div>`:
         `<p class="muted">Tap − or + for 0.5 s, or tap a time for finer changes. Set a hold to 0 to skip it. Stop if you feel dizzy.</p>`}
@@ -402,6 +422,7 @@ function flow(exercise){
 }
 function start(exercise=null, useConfig=config){
   if(session) return
+  setNatural(false)
   unlock()
   const setup=exercise ? {...useConfig,duration:exercise.minutes*60,cycles:null} : useConfig
   session=new Session(setup,performance.now(),exercise)
@@ -411,7 +432,7 @@ function start(exercise=null, useConfig=config){
   show('stop')
   scene.classList.add('live')
   el('activeInfo',flow(exercise))
-  $('paceFoot').before($('timings'))
+  $('liveBalance').before($('timings'))
   $('restorePace').onclick=()=>retime(session.initialTimes)
   paintLivePace()
   sessionControls()
@@ -456,11 +477,12 @@ function finish(complete, discard=false){
   show('activeInfo',false)
   show('mini',false)
   show('stop',false)
-  $('setup').querySelector('.length').before($('timings'))
+  $('setupBalance').before($('timings'))
   controls.forEach(({div})=>div.classList.remove('now'))
   el('activeInfo','')
   el('start',icon('play',22)+'Start session')
   reflect()
+  if(isYoung()) setNatural(true)
   if(discard) {silence();toast('Session discarded.');return}
   if(complete) cue(4,prefs)
   const before=metrics.level
@@ -468,12 +490,14 @@ function finish(complete, discard=false){
   const persisted=save('sessions',records)
   refresh()
   const gained=metrics.level>before
+  const guided=sessionSummary(record)
   modal(complete?'Session complete':persisted?'Practice saved':'Practice ended',`
     <div class="center reward">
       ${drawing('metronome')}
       <h3>${gained?'You reached level '+metrics.level+'!':name}</h3>
       <p class="muted">${durationLabel(record.ms/1000)} · ${record.breaths} ${record.breaths===1?'breath':'breaths'} · ${metrics.streak} day streak</p>
     </div>
+    ${guided?balanceView(guided,'Guide · Inhale to exhale'):''}
     ${levelMeter()}
     ${persisted?'':hint('Storage is unavailable. Your progress will only last while this page is open.')}
     <div class="actions">${button('history','View progress','secondary')}${button('done','Done')}</div>`,key=>{
@@ -489,6 +513,11 @@ document.addEventListener('visibilitychange',()=>{
   }
 })
 window.addEventListener('storage',e=>{
+  if(e.key==='pp.v1.profile'||!e.key) updateProfile(loadProfile())
+  if(e.key==='pp.v1.samples'||!e.key){
+    sampler.refreshSaved()
+    if(screen==='progress') progressPage()
+  }
   if(e.key==='pp.v1.sessions'||!e.key){records=getSessions();refresh()}
 })
 window.addEventListener('pagehide',()=>{
@@ -516,7 +545,65 @@ const sampler=createSampler($('sample'),times=>{
   reflect()
   location.hash='breathe'
   toast('Sample applied. Review your timings before starting.')
-})
+},{isYoung,findPace,getSamples,saveSample})
+
+function setNatural(active){
+  if(active && focusActive) focusMode(false)
+  show('natural',active)
+  show('workspace',!active)
+}
+function updateProfile(data){
+  const wasYoung=isYoung()
+  profile=data
+  if(!session) setNatural(isYoung())
+  if(wasYoung!==isYoung()) sampler.refreshReport()
+}
+function findPace(sample=null,editing=false){
+  paceDialog({
+    modal,dialog,profile,editing,inSession:!!session,
+    sample:sample||getSamples()[0],fromSample:!!sample,
+    onSave(data){
+      if(!save('profile',data)) return false
+      updateProfile(data)
+      return true
+    },
+    onClear(){
+      modal('Clear practice profile?',hint('This removes your age group, comfort preference, gender, height and weight from this browser. Saved sessions and samples stay in Progress.')+
+        `<div class="actions">${button('cancel','Cancel','secondary')}${button('clear','Clear profile','danger')}</div>`,key=>{
+        if(key==='cancel') return findPace(sample,editing)
+        try {localStorage.removeItem('pp.v1.profile')}
+        catch {dialog.close();toast('Couldn’t clear the profile in this browser.');return}
+        updateProfile(loadProfile())
+        dialog.close()
+        toast('Practice profile cleared.')
+      })
+    },
+    onUse(times){
+      if(session || !validTimes(times)) return
+      config.times=[...times]
+      const preset=presets.findIndex(([,t])=>t && t.every((v,i)=>v===times[i]))
+      config.preset=preset<0?presets.length-1:preset
+      dialog.close()
+      setNatural(false)
+      reflect()
+      location.hash='breathe'
+      toast('Pace applied. Review your timings before starting.')
+    },
+    onNatural(){
+      if(session) return
+      dialog.close()
+      setNatural(true)
+      location.hash='breathe'
+      $('natural').querySelector('h1').focus({preventScroll:true})
+    }
+  })
+}
+el('flower',drawing('flower'))
+el('bubbles',drawing('bubbles'))
+$('findPace').onclick=()=>findPace()
+$('naturalProfile').onclick=()=>findPace(null,true)
+$('timedSetup').onclick=()=>{setNatural(false);$('pattern').focus()}
+setNatural(isYoung())
 const pages=['breathe','sample','progress','exercises','guide']
 function refresh(){
   metrics=stats(records)
@@ -568,15 +655,18 @@ function exercisePage(){
     }else openExercise(byId(b.dataset.exercise))
   }
 }
-function openExercise(ex){
+function openExercise(ex,timed=false){
   let chosen = config
   if(ex.id==='3.4'&&(config.times[1]+config.times[3])) chosen=defaults
+  const natural=isYoung() && !session && !$('natural').hidden && !timed
   modal(ex.name,`
-    <div class="badge exercise-id">${icon(ex.icon,23)} Exercise ${ex.id} · ${ex.minutes} min</div>
+    <div class="badge exercise-id">${icon(ex.icon,23)} Exercise ${ex.id} · ${natural?'At your own pace':ex.minutes+' min'}</div>
     <ol>${ex.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
     ${session ? hint('Your current session is still open. End it before starting another exercise.') :
+      natural ? hint('Read the steps together with a trusted adult. Follow your own rhythm without a timer or holds. Stop any time you feel uncomfortable.') :
       `<div class="level"><div class="row"><b>${presets[chosen.preset][0]}</b><span>${rate(chosen.times)} breaths/min</span></div><p>${patternLabel(chosen.times)} seconds per phase</p></div>`}
-    <div class="actions">${button('dismiss','Close','secondary')}${session?button('back','Back to session'):button('begin',icon('play',19)+' Start exercise')}</div>`,key=>{
+    <div class="actions">${button('dismiss','Close',natural?'primary':'secondary')}${session?button('back','Back to session'):natural?button('timed','Timed controls','secondary'):button('begin',icon('play',19)+' Start exercise')}</div>`,key=>{
+    if(key==='timed') return openExercise(ex,true)
     dialog.close()
     if(key==='begin') start(ex,chosen)
     else if(key==='back') location.hash='breathe'
@@ -584,6 +674,41 @@ function openExercise(ex){
 }
 const dateText = ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})
 const recordName = r=>byId(r.exercise)?.name || presets.find(([name])=>name===r.name)?.[0] || 'Custom'
+let sampleLimit=5
+const ratioOf=row=>ratio(row.inhale,row.exhale)
+function balanceHistory(rows,name,empty){
+  const average=combine(rows)
+  return `<section class="balance-group">
+    <h3>${name}</h3>
+    ${average?`${balanceView(average)}
+      <p class="muted">Average of ${format(average.count)} ${average.count===1?'breath':'breaths'}${rows.length>1?' · '+format(rows.length)+' entries':''}</p>
+      ${rows.length>1?`<p class="bal-recent">Latest <b>${ratioOf(rows[0])}</b> · Previous <b>${ratioOf(rows[1])}</b></p>`:''}`:empty}
+  </section>`
+}
+function rowBalance(row){
+  return row?`<small class="row-balance">${row.inhale.toFixed(1)} s in · ${row.exhale.toFixed(1)} s out · <b>${ratioOf(row)}</b></small>`:''
+}
+function historyBalancePanel(samples){
+  const guided=records.map(sessionSummary).filter(Boolean)
+  return `<section class="panel history balance-panel" id="balancePanel">
+    <h2>Inhale and exhale</h2>
+    <p class="muted">Inhale comes first. A ratio of 1 : 1.50 means the exhale lasted 50% longer.</p>
+    <div class="balance-groups">
+      ${balanceHistory(samples,'Saved samples',
+        '<p class="muted">Save a microphone estimate or a tap sample to follow your rhythm over time.</p><a href="#sample" class="link">Sample my breathing</a>')}
+      ${balanceHistory(guided,'Guided sessions',
+        '<p class="muted">Finish a full cycle and save the session to see the guide’s timing here.</p><a href="#breathe" class="link">Open the guide</a>')}
+    </div>
+    <p class="muted">Guided times follow the pacer, excluding holds and partial cycles. Samples estimate your breathing. Taps and manual marks include any pauses.</p>
+    ${samples.length?`<div class="heading sample-log-title"><h3>Sample history</h3>${button('sampleCSV',icon('download',18)+'Export CSV','link')}</div>
+    ${samples.slice(0,sampleLimit).map(r=>`<div class="history-row sample-row">
+      <div><b>${sampleMethod(r)}</b><small>${dateText(r.end)}</small>${rowBalance(r)}</div>
+      <span>${comparison(r.inhale,r.exhale)}</span><span>${r.count} ${r.count===1?'breath':'breaths'}</span>
+      <button data-sample-remove="${r.end}" class="circle" aria-label="Delete sample from ${dateText(r.end)}">${icon('trash',18)}</button>
+    </div>`).join('')}
+    ${sampleLimit<samples.length?button('older','Show more samples','secondary'):''}`:''}
+  </section>`
+}
 function progressPage(){
   const {all,week,longest,streak}=metrics
   const peak=Math.max(60000,...week.map(d=>d.ms))
@@ -609,17 +734,39 @@ function progressPage(){
         ${statsList.map(([name,value])=>`<div class="row"><span>${name}</span><b>${value}</b></div>`).join('')}
       </div>
     </div>
+    ${historyBalancePanel(getSamples())}
     <div class="panel history" id="history">
       <div class="heading"><h2>Session history</h2>${records.length ? button('export',icon('download',18)+'Export CSV','link'):''}</div>
       ${records.length? records.slice(0,historyCount).map((r,i)=>`
         <div class="history-row">
-          <div><b>${recordName(r)}</b><small>${dateText(r.end)}${r.initialTimes?' · Pace adjusted':''}${r.complete?'':' · Ended early'}</small></div>
+          <div><b>${recordName(r)}</b><small>${dateText(r.end)}${r.initialTimes?' · Pace adjusted':''}${r.complete?'':' · Ended early'}</small>${rowBalance(sessionSummary(r))}</div>
           <span>${durationLabel(r.ms/1000)}</span><span>${format(r.breaths)} ${r.breaths===1?'breath':'breaths'}</span>
           <button data-remove="${i}" class="circle" aria-label="Delete session from ${dateText(r.end)}">${icon('trash',18)}</button>
         </div>`).join('') : `<div class="center empty">${drawing('lungs')}<h3>Your first session starts here</h3>${hint('Save a practice to see your time and breath count here.')}<a href="#breathe" class="primary">${session?'Return to session':'Set up a session'}</a></div>`}
       ${historyCount<records.length?button('more','Show more','secondary'):''}
     </div>
     <p class="data-note">Breath counts reflect full cycles of the guide. Practice time excludes pauses. Clearing this site’s browser data removes your history.</p>`)
+  $('balancePanel').onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b) return
+    if(b.dataset.action==='older'){sampleLimit+=5;progressPage();return}
+    if(b.dataset.action==='sampleCSV'){
+      downloadCSV([['Sample end (UTC)','Method','Breaths',...balanceColumns],
+        ...getSamples().map(r=>[new Date(r.end).toISOString(),sampleMethod(r),r.count,...exportBalance(r)])],'program-peace-samples-')
+      return
+    }
+    const end=Number(b.dataset.sampleRemove)
+    if(!end) return
+    modal('Delete sample?',hint('Remove the timing summary from '+dateText(end)+'? This can’t be undone.')+
+      `<div class="actions">${button('dismiss','Cancel','secondary')}${button('delete','Delete','danger')}</div>`,key=>{
+      if(key!=='delete') return
+      const remaining=getSamples().filter(r=>r.end!==end)
+      const deleted=save('samples',remaining)
+      dialog.close()
+      if(deleted){progressPage();toast('Sample removed.')}
+      else toast('Couldn’t delete this sample. Check browser storage.')
+    })
+  }
   $('history').onclick=e=>{
     const b=e.target.closest('button')
     if(!b) return
@@ -641,13 +788,18 @@ function progressPage(){
     }
   }
 }
+const balanceColumns=['Mean inhale (s)','Mean exhale (s)','Exhale / inhale']
+const exportBalance=row=>row?[row.inhale,row.exhale,row.exhale/row.inhale].map(v=>v.toFixed(3)):['','','']
 function exportLog(){
-  const rows=[['Session end (UTC)','Practice','Final inhale (s)','Final inhale hold (s)','Final exhale (s)','Final exhale hold (s)','Active time (s)','Full breaths','Completed','Starting pattern (s)','Pace adjusted'],
-    ...records.map(r=>[new Date(r.end).toISOString(), recordName(r),...r.times,r.ms/1000,r.breaths,r.complete?'Yes':'No',patternLabel(r.initialTimes||r.times),r.initialTimes?'Yes':'No'])]
+  const rows=[['Session end (UTC)','Practice','Final inhale (s)','Final inhale hold (s)','Final exhale (s)','Final exhale hold (s)','Active time (s)','Full breaths','Completed','Starting pattern (s)','Pace adjusted',...balanceColumns],
+    ...records.map(r=>[new Date(r.end).toISOString(), recordName(r),...r.times,r.ms/1000,r.breaths,r.complete?'Yes':'No',patternLabel(r.initialTimes||r.times),r.initialTimes?'Yes':'No',...exportBalance(sessionSummary(r))])]
+  downloadCSV(rows,'program-peace-')
+}
+function downloadCSV(rows,prefix){
   const file=new Blob([rows.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(file)
-  a.download='program-peace-'+localDay(new Date())+'.csv'
+  a.download=prefix+localDay(new Date())+'.csv'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
@@ -657,7 +809,18 @@ function guidePage(){
     <div class="seal"></div>
     <h1>How to use Program Peace</h1>
     <h3>Find a comfortable pace</h3>
-    <p>Choose a breathing pattern on the Breathe screen. Easy Pace uses a four-second inhale and a six-second exhale. Use the sliders to adjust each phase or select a time to enter an exact value. A hold of zero skips that pause.</p>
+    <p>Open <a class="sample-inline" href="#breathe">Breathe</a> and choose Find my pace. Adults can try four seconds in and six out. If that feels easy and you want a slower rhythm, try five in and seven out. Shorter or equal phases are fine, too. Use the sliders or select a time to change it. A hold of zero skips that pause.</p>
+    <p>For children and teens, choose the under-18 option to practice without a timer. Breathe together with a trusted adult. Follow the child’s rhythm and stop if they feel uncomfortable.</p>
+    <p>Choose Settings, then Edit profile to save an age group, comfort preference or optional personal details in this browser. You can clear the profile there at any time. Using a pace changes the guide without saving your profile.</p>
+    <h3>What the ratio means</h3>
+    <p>Inhale comes first. Four seconds in and six out gives 1 : 1.50, so breathing out takes 50% longer. Five in and seven out gives 1 : 1.40, or 40% longer. The second pattern is slower overall. The ratio compares the two phases. Neither hold counts toward the guide’s ratio.</p>
+    <p>Some people enjoy a longer exhale. Equal timing is fine, too. Treat the numbers as a way to notice your rhythm. There’s no score for a longer breath.</p>
+    <details class="research">
+      <summary>How we chose these practice options</summary>
+      <p>In a <a href="https://pubmed.ncbi.nlm.nih.gov/25156003/" target="_blank" rel="noopener noreferrer">small experiment</a>, people reported more relaxation with a longer exhale than with a longer inhale. A <a href="https://pubmed.ncbi.nlm.nih.gov/36871835/" target="_blank" rel="noopener noreferrer">12-week trial of 100 healthy adults</a> found no clear stress-reduction advantage over equal timing.</p>
+      <p>One <a href="https://pubmed.ncbi.nlm.nih.gov/37702816/" target="_blank" rel="noopener noreferrer">adult study</a> linked height and sex to a breathing rate used in heart rate biofeedback. It didn’t establish how long to inhale or exhale. We use age group, comfort and your own optional sample to offer choices. We don’t assign seconds from gender, height or weight.</p>
+      <p>For more on practicing comfortably see the <a href="https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/" target="_blank" rel="noopener noreferrer">NHS breathing guide</a> and <a href="https://www.kidshealth.org.nz/breathing-exercises-for-children-young-people" target="_blank" rel="noopener noreferrer">KidsHealth New Zealand’s tips for families</a>.</p>
+    </details>
     <a class="reference" href="assets/technique.webp" target="_blank" rel="noopener"><img width="1280" height="720" src="assets/technique.webp" alt="Program Peace breathing technique. Compare shallow, short and rough breath traces with deep, long and smooth waves."></a>
     <h3>Follow the guide</h3>
     <p>Pick a duration or a number of cycles, then start your session. Follow the bright dot at the center of the wave. Breathe in as it rises and out as it falls. A flat section marks a hold. Choose Bar at any point to follow a vertical guide instead. You can adjust sound cues and motion in Settings.</p>
@@ -670,12 +833,14 @@ function guidePage(){
     <p>Open <a class="sample-inline" href="#sample">Sample</a> in a quiet room. Choose 10, 30 or 60 seconds. Select Enable microphone and allow access. Place the microphone a few centimeters to one side of your nose or mouth, out of the direct airflow. Breathe comfortably without forcing a sound.</p>
     <p>Tap Start on inhale and let the sample run. The microphone can pick up a steady inhale followed by a louder exhale that fades, or separate sounds with quieter turns. Marking the first exhale is optional. A missed tap won’t invalidate the sample.</p>
     <p>Check the colors on the waveform. If a transition is off, choose Adjust on waveform, select the transition and move the line. You can also mark breaths yourself, starting with an inhale, then an exhale and the next inhale. Use Tap instead to time your breathing without the microphone.</p>
-    <p>The microphone turns off when you finish, cancel or leave the sample. Audio stays on your device and is never saved. Only timings you choose to apply go into Session Setup. Samples are for practice and can’t diagnose a breathing problem.</p>
+    <p>The microphone turns off when you finish, cancel or leave the sample. Audio stays on your device and is never saved. Use Save to Progress to keep the date, method, breath count and average times in this browser. If you revise the timings, choose Update saved sample to replace the summary. The waveform disappears when you leave.</p>
+    <p>Check that the sample matches what you felt. Taps and manual marks can include pauses. A microphone can miss quiet sounds or confuse the two phases. Samples are for practice and can’t diagnose a breathing problem.</p>
     <h3>Practice with an exercise</h3>
     <p>Open Exercises to choose a timed practice. Review the steps before you start. During a session, the smaller guide follows you to other pages here. Keep this tab open and your device awake for consistent sound cues.</p>
     <h3>See your progress</h3>
     <p>Finishing a session saves it automatically. When you stop early you can save the time you practiced or discard it. Each full cycle counts toward your next level. Saving a session each day builds your streak. Full exercise sessions also count toward the goal on each exercise.</p>
-    <p>Program Peace stores this history in the current browser. Export a copy from Progress before clearing site data.</p>
+    <p>Progress keeps samples separate from guided sessions. Averages give each complete breath the same weight. Guided times reflect changes you made during practice. Older sessions that only saved the starting and ending pace omit the ratio if the pace changed.</p>
+    <p>Export either history from Progress before clearing browser data. Profile details stay out of both files.</p>
     <a class="book-link" href="https://programpeace.com/" target="_blank" rel="noopener noreferrer"><span class="book-cover" aria-hidden="true"></span><span>Program Peace<br><b>Read the book online for free</b></span></a>
     <div class="actions"><a class="secondary" href="https://youtu.be/nXDU9dcKqJM" target="_blank" rel="noopener noreferrer">Original app tutorial</a>
     <a class="primary" href="#breathe">${session?'Return to session':'Start practicing'}</a></div>
@@ -687,6 +852,7 @@ function settings(){
   const toggle=(label,field)=>`<label class="row">${label}<input type="checkbox" role="switch" data-pref="${field}" ${prefs[field]?'checked':''}></label>`
   const select=(label,field,options)=>`<label class="row">${label}<span class="select"><select data-pref="${field}">${options.map(o=>`<option ${o===prefs[field]?'selected':''}>${o}</option>`).join('')}</select>${icon('down',17)}</span></label>`
   modal('Settings',`<div class="settings">
+    <div class="row"><span>Practice profile</span>${button('profile','Edit profile','link')}</div>
     ${select('Breathing guide','style',['Wave','Bar'])}
     ${select('Theme','theme',['Light','Dark'])}
     ${toggle('Animate the guide','motion')}
@@ -706,6 +872,7 @@ function settings(){
         settings()
       }
       if(key==='play'){unlock();cue(0,prefs,true)}
+      if(key==='profile') findPace(null,true)
     })
   paintRange($('volume'))
   dialog.querySelector('.settings').oninput=e=>{

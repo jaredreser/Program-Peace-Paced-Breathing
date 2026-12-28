@@ -27,6 +27,15 @@ const lungs = `
     <path d="M31 26q2 2 2 6M15 60q0-4 1-7m15 4-9 4m-2-23q3-7 6-10" opacity=".5" stroke-width=".85"/>
   </g>`).join('')}
 `
-const motifs = {metronome,stopwatch,lungs}
+const flower = `
+  <path d="M40 39Q36 53 41 68M39 61Q27 60 23 48Q36 48 39 61ZM39 57Q45 43 57 44Q51 56 39 57Z"/>
+  <circle cx="40" cy="29" r="6"/>
+  ${Array.from({length:8},(_,i)=>`<path transform="rotate(${i*45} 40 29)" d="M37.5 23C24 7 56 7 42.5 23"/>`).join('')}
+  <path d="M29 52l8 7m13-10-9 7" stroke-width=".8"/>`
+const bubbles = `
+  <path d="M12 44q6-5 13-3m-14 9q7-4 13-3m-9 9q6-4 10-4"/>
+  ${[[39,46,13],[54,23,9],[60,42,4],[32,22,5],[56,56,3]].map(([x,y,r])=>`
+    <g transform="translate(${x} ${y})"><circle r="${r}"/><path d="M${-r*.7} 0Q${-r*.7} ${-r*.7} 0 ${-r*.7}" stroke-width="1.2"/></g>`).join('')}`
+const motifs = {metronome,stopwatch,lungs,flower,bubbles}
 export const drawing = name => `<span class="medallion" aria-hidden="true">
   <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${motifs[name]}</svg></span>`

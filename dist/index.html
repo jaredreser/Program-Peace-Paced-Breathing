@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="pacer.css">
   <link rel="stylesheet" href="sample.css">
+  <link rel="stylesheet" href="balance.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -33,6 +34,19 @@
 </header>
 <main class="wrap">
   <section id="breathe" aria-label="Breathe">
+    <section class="panel natural" id="natural" hidden aria-label="Untimed practice">
+      <h1 tabindex="-1">Breathe at your own pace</h1>
+      <p>Practice together with a trusted adult. Take a few easy breaths, with no timer or holds.</p>
+      <div class="natural-prompts">
+        <div><span id="flower"></span><h2>Breathe in</h2><p>Imagine smelling a flower.</p></div>
+        <div><span id="bubbles"></span><h2>Breathe out</h2><p>Imagine gently blowing a bubble.</p></div>
+      </div>
+      <p>Let each breath take its own time. Stop if you feel dizzy or short of breath.</p>
+      <div class="natural-links">
+        <button class="secondary" id="naturalProfile">Practice profile</button>
+        <button class="link" id="timedSetup">Show timed controls</button>
+      </div>
+    </section>
     <div class="workspace" id="workspace">
       <section class="scene" id="scene" aria-label="Breathing guide">
         <div class="scene-tools">
@@ -98,6 +112,10 @@
           </button>
         </div>
         <div class="timings" id="timings" role="group" aria-label="Breathing phase lengths"></div>
+        <div class="pace-balance" id="setupBalance">
+          <div class="pace-readout"></div>
+          <button id="findPace" class="link" aria-haspopup="dialog">Find my pace</button>
+        </div>
         <div class="length">
           <div class="heading"><label id="durationLabel">Duration</label><button class="link" id="durationMode">Set cycles</button></div>
           <div class="choices" id="durations" role="group" aria-labelledby="durationLabel"></div>

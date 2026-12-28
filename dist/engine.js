@@ -48,6 +48,12 @@ export function validTimes(times){
   return Array.isArray(times)&&times.length===4&&times.every((v,i)=>Number.isFinite(v)&&v>=(i%2?0:1)&&v<=60&&Number.isInteger(v*10))
 }
 
+// Time spent on the two moving parts of a cycle, excluding both holds.
+function activeParts(times, cursor){
+  const outStart = patternMs(times.slice(0,2))
+  return [Math.min(cursor,times[0]*1000), Math.min(Math.max(0,cursor-outStart),times[2]*1000)]
+}
+
 // The session clock measures real practice time. The guide clock measures
 // position in the current pattern. An edit only resets the latter's origin.
 export class Session {
@@ -63,7 +69,7 @@ export class Session {
     this.exercise = exercise
     this.paused = false
     this.adjusted = false
-    this.anchor = {elapsed:0, cursor:0, breaths:0, progress:0}
+    this.anchor = {elapsed:0, cursor:0, breaths:0, progress:0, done:[0,0], partial:[0,0]}
   }
   elapsed(now) {
     return Math.min(this.total, Math.max(0, this.accumulated + (this.paused ? 0 : now - this.started)))
@@ -95,6 +101,22 @@ export class Session {
       breaths:base.breaths + phase.breaths
     }
   }
+  // Only called on edits and when saving. Preserve actual guide time accrued
+  // before an edit, even though the cursor moves to a new phase duration.
+  phaseTime(state) {
+    const base = this.anchor
+    const cycles = state.breaths - base.breaths
+    const start = activeParts(this.times,base.cursor)
+    const end = activeParts(this.times,state.cursor)
+    if(!cycles) return {
+      done:base.done,
+      partial:base.partial.map((t,i)=>t + end[i] - start[i])
+    }
+    return {
+      done:base.done.map((t,i)=>t + base.partial[i] + cycles*this.times[i*2]*1000 - start[i]),
+      partial:end
+    }
+  }
   retime(times, now) {
     if(!validTimes(times)) throw new RangeError('Invalid phase times')
     const state = this.snapshot(now)
@@ -105,7 +127,7 @@ export class Session {
     const preceding = patternMs(times.slice(0,state.index))
     const length = Math.round(times[state.index]*1000)
     const cursor = preceding + length*state.fraction
-    this.anchor = {elapsed:state.elapsed, cursor, breaths:state.breaths, progress:state.progress}
+    this.anchor = {elapsed:state.elapsed, cursor, breaths:state.breaths, progress:state.progress, ...this.phaseTime(state)}
     this.times = [...times]
     this.adjusted = true
     if(this.cycles) {
@@ -118,10 +140,12 @@ export class Session {
     return this.times.every((t,i)=>t===this.initialTimes[i])
   }
   record(now, endDate) {
-    const {elapsed,complete,breaths} = this.snapshot(now)
+    const state = this.snapshot(now)
+    const {elapsed,complete,breaths} = state
     return {
       end:endDate.getTime(), date:localDay(endDate), name:this.adjusted?'Custom':this.name,
       ms:Math.floor(elapsed), breaths, times:[...this.times],
+      phaseMs:this.phaseTime(state).done.map(Math.round),
       ...(this.adjusted ? {initialTimes:[...this.initialTimes]} : {}),
       complete, exercise:this.exercise?.id || null
     }

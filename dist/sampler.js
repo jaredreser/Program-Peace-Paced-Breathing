@@ -5,6 +5,7 @@ import { framesPerSecond as hz } from './breath-signal.js'
 import { analyzeBreaths } from './breath-analysis.js'
 import { reportView, tappedReport, suggestedTimes } from './sample-report.js'
 import { showReview } from './sample-review.js'
+import { sampleSummary, sameSample } from './balance.js'
 
 const reasons={
   insecure:['Use a secure connection','Open this page over HTTPS to use your microphone, or use taps to time each phase.'],
@@ -112,10 +113,11 @@ function errorView(reason){
   </section>`
 }
 
-export function createSampler(root,apply){
+export function createSampler(root,apply,{isYoung,findPace,getSamples,saveSample}){
   const find=q=>root.querySelector(q)
   const control=key=>find('[data-sample="'+key+'"]')
   let mode='off', seconds=60, mic=null, guard=null, report=null, estimate=null
+  let sampleEnd=null
   let frames=[], levels=[], taps=[], startTime=0, marked=null, lastInput=0, deadline=0, lastLevel=-Infinity
   const pending=()=>['permission','ready','capture','manual'].includes(mode)
   const now=()=>performance.now()
@@ -128,6 +130,7 @@ export function createSampler(root,apply){
     taps=[]
     report=null
     estimate=null
+    sampleEnd=null
   }
   function top(){
     root.querySelector('h1')?.focus({preventScroll:true})
@@ -167,13 +170,27 @@ export function createSampler(root,apply){
     showReview(root,report,edited=>results({...edited,canRestore:!!estimate}))
     top()
   }
+  function saveState(){
+    const prior=getSamples().find(r=>r.end===sampleEnd)
+    const saved=sameSample(prior,sampleSummary(report,sampleEnd))
+    control('save').textContent=saved?'Saved to Progress':prior?'Update saved sample':'Save to Progress'
+    control('save').disabled=!!saved
+    find('.save-note').textContent=saved?'Timing summary saved in this browser. View or delete it in Progress.':
+      prior?'Your saved summary still has the previous timings.':'Save just the date, method, breath count and average times in this browser.'
+  }
+  function renderResults(){
+    root.innerHTML=reportView(report,isYoung())
+    saveState()
+  }
   function results(data){
     if(data.error && !data.trace) return fail(data.error)
+    // Keep one identity through boundary corrections, re-labels and restores.
+    sampleEnd??=Date.now()
     report=data
     if(data.error) return review()
     if(!estimate && ['peaks','taper'].includes(data.method)) estimate=data
     mode='results'
-    root.innerHTML=reportView(report)
+    renderResults()
     top()
   }
   function finish(){
@@ -335,8 +352,15 @@ export function createSampler(root,apply){
       case 'review': if(mode==='results' && report.trace) review();break
       case 'back': if(mode==='review' && !report.error) results(report);break
       case 'restore': if(estimate) results(estimate);break
+      case 'save': {
+        if(mode!=='results') return
+        if(saveSample(sampleSummary(report,sampleEnd))) saveState()
+        else find('.save-note').textContent='Couldn’t save in this browser. Your report is still open.'
+        break
+      }
+      case 'pace': if(mode==='results') findPace(report.stats);break
       case 'apply': {
-        const times=report && suggestedTimes(report)
+        const times=mode==='results' && !isYoung() && suggestedTimes(report)
         if(times) apply(times)
         break
       }
@@ -350,6 +374,8 @@ export function createSampler(root,apply){
   })
   return {
     leave,interrupt,
+    refreshReport(){if(mode==='results') renderResults()},
+    refreshSaved(){if(mode==='results') saveState()},
     enter(inSession){
       if(inSession){
         if(mode==='busy') return
