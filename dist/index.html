@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f8ff">
+  <title>Program Peace · Paced Breathing</title>
+  <meta name="description" content="Set your breathing pace, follow the moving guide, and build a daily practice with Program Peace.">
+  <link rel="icon" type="image/svg+xml" href="assets/peace.svg">
+  <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/source-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/technique.webp" as="image">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pacer.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap header">
+    <a class="brand" href="#breathe"><span class="seal" aria-hidden="true"></span>Program Peace</a>
+    <nav aria-label="Main">
+      <a href="#breathe"><span data-icon="curve" data-size="24"></span>Breathe</a>
+      <a href="#exercises"><span data-icon="book" data-size="21"></span>Exercises</a>
+      <a href="#progress"><span data-icon="chart" data-size="21"></span>Progress</a>
+    </nav>
+    <div class="tools">
+      <a id="streak" href="#progress" title="View your streak"><span data-icon="flame" data-size="21"></span><span id="streakText">0 day streak</span></a>
+      <button class="gear circle" id="gear" aria-label="Settings" title="Settings" data-icon="gear" data-size="23"></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section id="breathe" aria-label="Breathe">
+    <div class="workspace">
+      <section class="scene" id="scene" aria-label="Breathing guide">
+        <div class="scene-tools">
+          <div class="view-switch" role="group" aria-label="Breathing guide style">
+            <button type="button" id="waveMode" aria-pressed="true" title="Sine wave"><span data-icon="curve" data-size="21"></span>Wave</button>
+            <button type="button" id="barMode" aria-pressed="false" title="Vertical bar"><span data-icon="column" data-size="18"></span>Bar</button>
+          </div>
+          <div class="scene-actions">
+            <button id="sound" class="circle glass" aria-label="Toggle sound"></button>
+            <button id="expand" class="circle glass" aria-label="Enter full screen" title="Full screen" data-icon="expand" data-size="20"></button>
+          </div>
+        </div>
+        <div class="reading">
+          <div id="timer" role="timer">05:00</div>
+          <div id="phase">Ready</div>
+          <div class="sr" id="announce" aria-live="polite"></div>
+        </div>
+        <div class="graph-guide" aria-hidden="true">
+          <div class="axes"></div>
+          <svg class="wave-plot" viewBox="-500 -100 1000 200" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="traceColor" gradientUnits="userSpaceOnUse" x1="-500" x2="500" y1="0" y2="0">
+                <stop stop-color="#1d91ff"/>
+                <stop offset=".38" stop-color="#4bccff"/>
+                <stop offset=".5" stop-color="#b0f0ff"/>
+                <stop offset=".62" stop-color="#52ceff"/>
+                <stop offset="1" stop-color="#2090ff"/>
+              </linearGradient>
+              <linearGradient id="waterColor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-78" y2="100">
+                <stop stop-color="#219bff" stop-opacity=".25"/>
+                <stop offset=".65" stop-color="#188cfa" stop-opacity=".09"/>
+                <stop offset="1" stop-color="#1466b2" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <g id="waveCurve">
+              <path id="waveShade" fill="url(#waterColor)"/>
+              <path id="trace" fill="none" stroke="url(#traceColor)" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            </g>
+          </svg>
+          <i id="marker"></i>
+        </div>
+        <div class="bar-guide" aria-hidden="true">
+          <div class="meter-ticks"></div>
+          <div class="bar-track"><div id="meterLevel"></div></div>
+          <div class="meter-ticks"></div>
+        </div>
+        <div class="scene-controls">
+          <button class="start" id="start"><span data-icon="play" data-size="21"></span>Start session</button>
+          <button class="stop circle glass" hidden id="stop" aria-label="End session" title="End session" data-icon="stop" data-size="23"></button>
+        </div>
+        <span id="focusClock"></span>
+      </section>
+      <section class="panel setup" id="setup" aria-label="Session setup">
+        <div class="heading"><h1>Session Setup</h1><button class="link" id="reset"><span data-icon="reset" data-size="17"></span>Reset</button></div>
+        <div class="choose">
+          <label id="patternLabel">Breathing pattern</label>
+          <button class="selector" id="pattern" aria-haspopup="dialog" aria-labelledby="patternLabel patternName">
+            <span data-icon="wind" data-size="23"></span><span id="patternName">Easy Pace</span><span data-icon="down" data-size="19"></span>
+          </button>
+        </div>
+        <div class="timings" id="timings"></div>
+        <div class="length">
+          <div class="heading"><label id="durationLabel">Duration</label><button class="link" id="durationMode">Set cycles</button></div>
+          <div class="choices" id="durations" role="group" aria-labelledby="durationLabel"></div>
+        </div>
+        <div class="summary"><span><i data-icon="voice" data-size="18"></i><span id="rate"></span></span><span><i data-icon="repeat" data-size="17"></i><span id="cycles"></span></span></div>
+      </section>
+      <aside class="panel active-info" id="activeInfo" aria-label="Current session" hidden></aside>
+    </div>
+    <section class="today" aria-labelledby="todayHeading">
+      <div class="heading"><h2 id="todayHeading">Today’s Progress</h2><a href="#progress" class="link" id="viewProgress"><span data-icon="history" data-size="18"></span>View history</a></div>
+      <div class="cards" id="todayCards"></div>
+    </section>
+  </section>
+  <section id="exercises" hidden aria-label="Exercises"></section>
+  <section id="progress" hidden aria-label="Progress"></section>
+  <section id="guide" hidden aria-label="How to use Program Peace"></section>
+</main>
+<footer class="wrap">
+  <a class="link" href="#guide"><i data-icon="info" data-size="17"></i>How to use Program Peace</a>
+  <a class="link" href="https://programpeace.com/" target="_blank" rel="noopener noreferrer"><i data-icon="book" data-size="17"></i>Read the free book</a>
+</footer>
+<div class="mini" id="mini" hidden>
+  <a href="#breathe"><span class="meter"></span><strong id="miniPhase"></strong><span id="miniTimer"></span></a>
+  <button id="miniPause" aria-label="Pause session"></button>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Enable JavaScript to use the breathing timer.</noscript>
+</body>
+</html>

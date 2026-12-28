@@ -1,0 +1,11 @@
+# Local hosting metadata and configuration
+.openai/
+.env
+.env.*
+!.env.example
+
+# Workstation and testing files
+.DS_Store
+node_modules/
+coverage/
+*.log

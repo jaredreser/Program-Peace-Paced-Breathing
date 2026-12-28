@@ -1,0 +1,41 @@
+const icons = {
+ curve:'<path d="M1 12c2.7 0 2.7-7 5.5-7S9.2 12 12 12s2.7 7 5.5 7 2.8-7 5.5-7" stroke-width="2.1"/>',
+ column:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><rect x="9.8" y="10" width="4.4" height="9" rx=".8" fill="currentColor" stroke="none"/>',
+ wind:'<path d="M2 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/>',
+ book:'<path d="M12 6c-3-2-6-2.5-10-1v14c4-1.4 7-1 10 1 3-2 6-2.4 10-1V5c-4-1.5-7-1-10 1v14"/>',
+ chart:'<path d="M4 20v-7m5.3 7V6m5.4 14V9M20 20V3" stroke-width="2.5"/>',
+ flame:'<path d="M8 4c1.3 4.6-4.3 6.1-4.3 10.6a8.3 8.3 0 0 0 16.6 0c0-5-3.4-9.2-9.1-12.8 1.8 3 1.7 6.6-.4 8.5C11 7.5 9.5 5 8 4Z" fill="currentColor" stroke="none"/><path d="M12 20.7c-2.3 0-3.8-1.4-3.8-3.6 0-1.4 1.8-3.2 2.3-3.8 0 1.3.6 2.1 1.1 2.4 1.5-1.6 1.8-2.8 1.5-4.5 1.4 1.5 2.7 3.7 2.7 5.7 0 2.3-1.8 3.8-3.8 3.8Z" stroke="none" fill="#fff" opacity=".9"/>',
+ gear:'<circle cx="12" cy="12" r="3.3"/><path d="m10.2 2-.7 2.2-2.2.9-2.1-1-2.3 2.5 1 2-.8 2.2-1.7.5v2.2l2 .8 1 2-.8 2.1 2.4 2.1 2.1-1 1.9.7.8 2h3l.7-2.1 2.2-1 2.1.9 2.1-2.5-1-2.1.8-2 1.9-.9v-2.4l-2-.6-1-2 .8-2.1L18 3.3l-2 .9-2-.7-.7-1.5Z" transform="rotate(4 12 12)"/>',
+ volume:'<path d="M11 4 6 9H2v6h4l5 5V4Zm4.4 4.7a5 5 0 0 1 0 6.6m3.5-10a10 10 0 0 1 0 13.4"/>',
+ mute:'<path d="M11 4 6 9H2v6h4l5 5V4Zm5 5 6 6m0-6-6 6"/>',
+ expand:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+ shrink:'<path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/>',
+ play:'<path d="M5.8 4.5C5.8 3 7.3 2.2 8.6 3L21 10.5c1 .6 1 2.4 0 3L8.6 21C7.3 21.8 5.8 21 5.8 19.5Z" fill="currentColor" stroke="none"/>',
+ pause:'<path d="M7.5 5v14m9-14v14" stroke-width="4.8"/>',
+ stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/>',
+ reset:'<path d="M3 4v6h6M3.5 9A9 9 0 1 1 4 16"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',
+ close:'<path d="m6 6 12 12M6 18 18 6"/>',
+ check:'<path d="m4 12 5 5L20 6"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ repeat:'<path d="M20.4 9A9 9 0 0 0 5 6L3 9m0-5v5h5m-4.4 6A9 9 0 0 0 19 18l2-3m0 5v-5h-5"/>',
+ info:'<circle cx="12" cy="12" r="9.4"/><path d="M12 11v5m0-9v.3" stroke-width="2.4"/>',
+ settings:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
+ dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ minus:'<path d="M5 12h14"/>',
+ history:'<path d="M3 4v6h6M3.5 9A9 9 0 1 1 4 16M12 7v5l3 2"/>',
+ wave:'<path d="M2 12c5 0 5-7 10-7s5 7 10 7M2 19c5 0 5-7 10-7s5 7 10 7"/>',
+ waves:'<path d="M2 6q2.5 3 5 0t5 0 5 0 5 0M2 12q2.5 3 5 0t5 0 5 0 5 0M2 18q2.5 3 5 0t5 0 5 0 5 0"/>',
+ eye:'<path d="M2 12c5-10 15-10 20 0-5 10-15 10-20 0Z"/><circle cx="12" cy="12" r="3"/>',
+ face:'<circle cx="12" cy="12" r="9.5"/><path d="M8 15q4 4 8 0M8 9h.1M16 9h.1" stroke-width="2.1"/>',
+ voice:'<path d="M2 10v4m4-8v12M10 3v18m4-14v10m4-12v14m4-9v4"/>',
+ speech:'<path d="M4 16a9 9 0 1 1 4 4l-5 1Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.4"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/>',
+ trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7"/>',
+ star:'<path d="m12 2 3 6.4L22 9l-5.3 5 1.7 7-6.4-3.5L5.6 21 7 14 2 9l7-.6Z"/>'
+}
+export const icon = (name, size=20) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
+export function hydrateIcons(el = document){
+  el.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML = icon(n.dataset.icon,+n.dataset.size || 20))
+}

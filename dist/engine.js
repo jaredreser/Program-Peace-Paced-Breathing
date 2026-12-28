@@ -1,0 +1,116 @@
+// Time is measured from one monotonic start, never from a count of timer ticks.
+export const presets = [
+  ['Easy Pace', [4, 0, 6, 0], 'A steady start with a slightly longer exhale.'],
+  ['Beginner Pace', [5, 0, 7, 0], 'Five breaths every minute, with no holds.'],
+  ['Intermediate Pace', [7, 0, 9, 0], 'A slower, continuous rhythm.'],
+  ['Advanced Pace', [12, 0, 14, 0], 'Long intervals for experienced users.'],
+  ['Before Sleep', [4, 0, 8, 0], 'A gentle inhale and an extended exhale.'],
+  ['Box Breathing', [4, 4, 4, 4], 'Four equally timed phases.'],
+  ['4-7-8 Breathing', [4, 7, 8, 0], 'A pause before a long exhale.'],
+  ['Equal Breathing', [5, 0, 5, 0], 'Even time for breathing in and out.'],
+  ['Gentle Pace', [3, 0, 4, 0], 'Shorter intervals with no pauses.'],
+  ['Custom', null, 'Adjust any of the four intervals.']
+]
+export const labels = ['Inhale', 'Inhale hold', 'Exhale', 'Exhale hold']
+export const defaults = {times:[4,0,6,0], preset:0, duration:300, cycles:null}
+export const preferences = {sound:true, cue:'Chime', volume:45, vibrate:false, motion:true, theme:'Light', wake:true, style:'Wave'}
+export const fmt = n => Number(n.toFixed(1)).toString()
+export const clock = seconds => {
+  const n = Math.max(0, Math.ceil(seconds))
+  return [Math.floor(n / 60), n % 60].map(v=> String(v).padStart(2,'0')).join(':')
+}
+export function durationLabel(sec){
+  const total = Math.floor(sec)
+  if (!total && sec > 0) return '<1 sec'
+  return [total >= 60 && Math.floor(total/60)+' min', (total%60 || total < 60) && total%60+' sec'].filter(Boolean).join(' ')
+}
+export const patternMs = times => times.reduce((sum, t) => sum + Math.round(t*1000),0)
+export const totalMs = config => config.cycles ? patternMs(config.times)*config.cycles : Math.round(config.duration*1000)
+export const rate = times => fmt(60000 / patternMs(times))
+
+export function position(times, milliseconds) {
+  const cycle = patternMs(times)
+  const breaths = Math.floor(milliseconds / cycle)
+  let t = milliseconds % cycle
+  for (let i=0; i<times.length; i++){
+    const length = Math.round(times[i] * 1000)
+    if (t < length) {
+      const fraction = t / length
+      const fill = [fraction,1,1-fraction,0][i]
+      return {breaths, index:i, fill, fraction, remaining:Math.ceil((length-t)/1000), label:labels[i]}
+    }
+    t -= length
+  }
+  throw Error('Invalid breathing pattern')
+}
+
+export class Session {
+  constructor(config, now, exercise = null) {
+    this.times = [...config.times]
+    this.name = presets[config.preset][0]
+    this.total = totalMs(config)
+    this.started = now
+    this.accumulated = 0
+    this.exercise = exercise
+    this.paused = false
+  }
+  elapsed(now) {
+    return Math.min(this.total, Math.max(0, this.accumulated + (this.paused ? 0 : now - this.started)))
+  }
+  pause(now) {
+    this.accumulated = this.elapsed(now)
+    this.paused = true
+  }
+  resume(now) {
+    if (!this.paused) return
+    this.started = now
+    this.paused = false
+  }
+  record(now, endDate) {
+    const elapsed = Math.floor(this.elapsed(now))
+    return {
+      end:endDate.getTime(), date:localDay(endDate), name:this.name,
+      ms:elapsed, breaths:Math.floor(elapsed/patternMs(this.times)), times:this.times,
+      complete:elapsed === this.total, exercise:this.exercise?.id || null
+    }
+  }
+}
+export const localDay = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+export const shiftedDay = (d, offset) => new Date(d.getFullYear(),d.getMonth(),d.getDate()+offset,12)
+export function summarize(items) {
+  const total = {ms:0, breaths:0, sessions:items.length, exerciseMs:0, longest:[0,0,0,0], completed:{}}
+  for(const r of items) {
+    total.ms += r.ms
+    total.breaths += r.breaths
+    if (r.breaths) total.longest = total.longest.map((x,i)=>Math.max(x,r.times[i]))
+    if(r.exercise) {
+      total.exerciseMs += r.ms
+      if(r.complete) total.completed[r.exercise] = (total.completed[r.exercise]||0)+1
+    }
+  }
+  return total
+}
+export function stats(records, today = new Date()){
+  const active = new Map()
+  for(const r of records) active.set(r.date,(active.get(r.date)||0) + r.ms)
+  const days = [...active.keys()].sort()
+  let run = 0, longest = 0, last = null
+  for (const day of days) {
+    if(day > localDay(today)) continue
+    const prev = localDay(shiftedDay(new Date(day+'T12:00:00'), -1))
+    run = prev === last ? run+1 : 1
+    longest = Math.max(run,longest)
+    last = day
+  }
+  const streak = last && last >= localDay(shiftedDay(today,-1)) ? run : 0
+  const week = Array.from({length:7},(_,i)=>{
+    const day = shiftedDay(today,i-6)
+    return {day, ms:active.get(localDay(day))||0}
+  })
+  const all = summarize(records)
+  const totals = summarize(records.filter(r=>r.date === localDay(today)))
+  const levels = [0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000]
+  while(levels.at(-1) <= all.breaths) levels.push(levels.at(-1)*2)
+  const level = levels.findIndex(n=>n>all.breaths)
+  return {all,today:totals,streak,longest,week,level,goal:levels[level],base:levels[level-1]}
+}
